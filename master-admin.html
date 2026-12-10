@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<!-- ============================================================
+     ⚙️ 설정: 바로 아래 <script> 의 두 줄
+        SUPABASE_URL / SUPABASE_ANON_KEY 를 index.html 과 똑같이 채우세요.
+        비워 두면 로컬 데모 모드로 동작합니다(기본 비밀번호 demo1234).
+     ============================================================ -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>
+/* ============================================================
+   ⚙️ 설정 — 이 두 줄만 바꾸면 됩니다.  (자세한 순서: SETUP_GUIDE.md)
+
+   1) SUPABASE_URL      : Supabase 프로젝트 URL
+                          예) 'https://abcd1234efgh.supabase.co'
+   2) SUPABASE_ANON_KEY : Supabase 프로젝트의 anon public 키
+                          예) 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9....'
+
+   · 두 값을 모두 채우면 → 여러 기기(직원·매니저·사장님 폰)가 같은 매장 데이터를
+     실시간으로 함께 씁니다(약 4초마다 자동 확인).
+   · 두 값 중 하나라도 비어 있으면 → '로컬 데모 모드'로 동작합니다.
+     샘플 코드 SAMPLE-01 로 바로 체험할 수 있고, 같은 브라우저 안에서만 공유됩니다.
+   ============================================================ */
+var SUPABASE_URL = 'https://aaacfanwipgcaffpkvka.supabase.co';
+var SUPABASE_ANON_KEY = 'sb_publishable_xWm25epYQLHSvbeNSZq15w_K9AYxOBp';
+
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>총괄 관리자 | 매장 코드 발급 · 구독 관리</title>
+<meta name="description" content="매장 코드 발급, 구독 만료일 연장, 정지·해제, 최대 접속 기기 수 설정을 하는 총괄 관리자 페이지입니다. 구매자에게 이 주소를 공유하지 마세요.">
+<meta name="theme-color" content="#faf7f2">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234a3428'/%3E%3Ctext x='50' y='66' font-size='46' text-anchor='middle' fill='%23faf7f2' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#faf7f2; --card:#ffffff; --ink:#2c241c; --ink2:#6f6053; --ink3:#8a7b6c;
+  --line:#e8dfd2; --line2:#f2ece2; --accent:#4a3428; --accent2:#8c6b4f;
+  --soft:#f6efe4; --cream:#efe6d8; --in:#fff8e1; --in-line:#e5d3a0;
+  --pos:#1a7a4c; --posbg:#e8f5ee; --warn:#96601a; --warnbg:#fdf3e2;
+  --neg:#b3382b; --negbg:#fbeceb;
+  --shadow:0 1px 2px rgba(44,36,28,.05), 0 10px 28px rgba(44,36,28,.055);
+  --r:16px; --r-s:11px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  font-size:16px;line-height:1.55;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:break-word}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.wrap{max-width:1080px;margin:0 auto;padding:0 16px}
+
+/* top bar */
+.topbar{position:sticky;top:0;z-index:30;background:rgba(250,247,242,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar-in{display:flex;align-items:center;gap:10px;min-height:58px;padding-top:8px;padding-bottom:8px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;letter-spacing:-.03em;min-width:0}
+.brand svg{width:22px;height:22px;flex:none;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.brand small{display:block;font-size:10.5px;font-weight:600;color:var(--ink3);letter-spacing:0}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.mode-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);
+  background:var(--soft);color:var(--accent2);font-size:11px;font-weight:800;white-space:nowrap}
+.mode-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7}
+.mode-badge.remote{background:var(--posbg);border-color:#cfe8db;color:var(--pos)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 14px;border-radius:11px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;cursor:pointer;
+  transition:transform .06s,border-color .15s,background .15s;white-space:nowrap}
+.btn:hover{border-color:var(--accent2)}
+.btn:active{transform:scale(.985)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fbf7f0}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.ghost{background:transparent}
+.btn.danger{background:var(--negbg);border-color:#f2d5d1;color:var(--neg)}
+.btn.sm{min-height:32px;padding:5px 10px;font-size:12.5px;border-radius:9px}
+.btn[disabled]{opacity:.6;cursor:progress}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid rgba(140,107,79,.45);outline-offset:2px}
+
+/* layout */
+main{padding:22px 0 46px}
+.page-head{margin-bottom:16px}
+.kicker{font-size:11.5px;font-weight:800;letter-spacing:.1em;color:var(--accent2)}
+h1{margin:5px 0 6px;font-size:clamp(22px,5vw,28px);line-height:1.25;letter-spacing:-.035em;font-weight:800}
+h1 em{font-style:normal;box-shadow:inset 0 -.42em var(--cream)}
+.lead{margin:0;color:var(--ink2);font-size:13px;max-width:64ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
+.card + .card{margin-top:14px}
+.card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.card-h h2{font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px}
+.card-h h2::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--accent);opacity:.5}
+.card-h .spacer{margin-left:auto}
+
+/* login */
+.login{max-width:400px;margin:26px auto 0}
+.login .logo{width:52px;height:52px;border-radius:15px;background:var(--accent);display:grid;place-items:center;margin:0 auto 14px}
+.login .logo svg{width:26px;height:26px;stroke:#fbf7f0;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.login h1{text-align:center;font-size:21px}
+.login .lead{text-align:center;margin-bottom:16px}
+.field{display:grid;gap:5px;margin-bottom:11px}
+.field > label{font-size:11.5px;font-weight:700;color:var(--ink2)}
+.input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 13px;
+  font:inherit;font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
+.input:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px rgba(140,107,79,.16);background:var(--card)}
+.input.code{text-transform:uppercase;letter-spacing:.06em}
+.err{min-height:18px;font-size:12px;font-weight:700;color:var(--neg);margin:2px 0 8px}
+.hint{font-size:11.5px;color:var(--ink3);line-height:1.6;margin:12px 0 0}
+.hint b{color:var(--ink2)}
+.hint code{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:11.5px;font-weight:700;color:var(--accent)}
+
+/* kpi */
+.kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));margin-bottom:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 13px;box-shadow:var(--shadow)}
+.kpi span{display:block;font-size:11px;color:var(--ink3);font-weight:700}
+.kpi b{display:block;margin-top:2px;font-size:20px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.kpi b small{font-size:11.5px;color:var(--ink3);font-weight:700;margin-left:2px}
+.kpi.pos b{color:var(--pos)} .kpi.warn b{color:var(--warn)} .kpi.neg b{color:var(--neg)}
+
+/* toolbar */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.toolbar .find{flex:1;min-width:190px}
+.find{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:11px;padding:0 11px}
+.find svg{width:15px;height:15px;stroke:var(--ink3);fill:none;stroke-width:1.9;flex:none}
+.find input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;padding:9px 0;color:inherit}
+.find input:focus{outline:none}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:12.5px;
+  font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#fbf7f0}
+
+/* store cards */
+.slist{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:900px){.slist{grid-template-columns:1fr 1fr}}
+.scard{background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);padding:14px 15px;min-width:0}
+.scard.off{background:#fdfbf8}
+.scard-h{display:flex;align-items:flex-start;gap:9px;margin-bottom:9px}
+.scard-t{min-width:0;flex:1}
+.scard-t b{display:block;font-size:15px;font-weight:800;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scard-t .code{display:inline-flex;align-items:center;gap:5px;margin-top:3px;font-size:12.5px;font-weight:800;color:var(--accent2);
+  letter-spacing:.06em;font-variant-numeric:tabular-nums;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:2px 7px}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap;flex:none}
+.badge.pos{background:var(--posbg);color:var(--pos)}
+.badge.warn{background:var(--warnbg);color:var(--warn)}
+.badge.neg{background:var(--negbg);color:var(--neg)}
+.badge.neutral{background:var(--soft);color:var(--accent2)}
+.scard-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px;color:var(--ink3);
+  padding:9px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin-bottom:10px}
+.scard-meta span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scard-meta b{color:var(--ink2);font-weight:800;font-variant-numeric:tabular-nums}
+.scard-acts{display:flex;flex-wrap:wrap;gap:6px}
+.memo{font-size:11.5px;color:var(--ink3);margin:0 0 8px}
+.empty{text-align:center;color:var(--ink3);font-size:13px;padding:26px 10px;border:1px dashed var(--line);border-radius:14px;background:var(--card)}
+
+/* modal */
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(44,36,28,.42);backdrop-filter:blur(2px);overflow-y:auto}
+.modal-card{width:100%;max-width:400px;background:var(--card);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.24);padding:20px}
+.modal-card h2{font-size:16px;font-weight:800;margin:0 0 5px}
+.modal-card p{font-size:12.5px;color:var(--ink3);margin:0 0 13px;line-height:1.55}
+.modal-actions{display:flex;gap:8px;margin-top:14px}
+.modal-actions .btn{flex:1}
+.seg{display:flex;gap:5px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.seg label{position:relative;flex:1;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg span{display:block;text-align:center;padding:6px 4px;border-radius:7px;font-size:12px;font-weight:800;color:var(--ink2)}
+.seg input:checked + span{background:var(--accent);color:#fbf7f0}
+.code-box{display:flex;align-items:center;gap:8px;border:1px solid var(--in-line);background:var(--in);border-radius:13px;padding:12px;margin:4px 0 12px}
+.code-box b{flex:1;min-width:0;font-size:19px;font-weight:800;letter-spacing:.07em;color:var(--accent);font-variant-numeric:tabular-nums;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:var(--accent);color:#fbf7f0;
+  padding:11px 18px;border-radius:999px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;z-index:70;box-shadow:0 10px 26px rgba(0,0,0,.22);max-width:calc(100vw - 32px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+footer.foot{border-top:1px solid var(--line);margin-top:22px;padding:14px 0 26px;font-size:11px;color:var(--ink3);line-height:1.7}
+@media(max-width:420px){
+  .wrap{padding:0 12px}
+  .card{padding:15px}
+  .scard-meta{grid-template-columns:1fr}
+  .btn.sm{padding:5px 9px}
+}
+@media(max-width:360px){
+  .brand small{display:none}
+  .brand{font-size:14px}
+  .mode-badge{font-size:10px;padding:3px 7px}
+  .btn.sm{padding:5px 8px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 4v5c0 4-3 7.2-7 9-4-1.8-7-5-7-9V7l7-4z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>
+      <span>총괄 관리자<small>매장 코드 발급 · 구독 관리</small></span>
+    </div>
+    <div class="top-right">
+      <span class="mode-badge" id="modeBadge">확인 중</span>
+      <button type="button" class="btn sm ghost" id="logoutBtn" hidden>로그아웃</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- 로그인 -->
+  <section id="loginView" hidden>
+    <div class="card login">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+      <h1>총괄 관리자</h1>
+      <p class="lead" id="loginLead">관리자 비밀번호를 넣고 시작하세요.</p>
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="masterKey">관리자 비밀번호</label>
+          <input id="masterKey" class="input" type="password" autocomplete="current-password" placeholder="8자 이상">
+        </div>
+        <p class="err" id="loginErr" role="alert"></p>
+        <button type="submit" class="btn primary" style="width:100%;min-height:44px" id="loginBtn">시작하기</button>
+      </form>
+      <p class="hint" id="loginHint"></p>
+    </div>
+  </section>
+
+  <!-- 첫 설정(원격 모드에서 아직 키가 없을 때) -->
+  <section id="setupView" hidden>
+    <div class="card login">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7 4v5c0 4-3 7.2-7 9-4-1.8-7-5-7-9V7l7-4z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg></div>
+      <h1>관리자 비밀번호 등록</h1>
+      <p class="lead">이 Supabase 프로젝트에는 아직 총괄 관리자 비밀번호가 없습니다. 지금 한 번만 정하면 됩니다.</p>
+      <form id="setupForm" novalidate>
+        <div class="field">
+          <label for="setupKey">새 관리자 비밀번호 (8자 이상)</label>
+          <input id="setupKey" class="input" type="password" autocomplete="new-password" placeholder="영문·숫자 조합 권장">
+        </div>
+        <div class="field">
+          <label for="setupKey2">한 번 더 입력</label>
+          <input id="setupKey2" class="input" type="password" autocomplete="new-password">
+        </div>
+        <p class="err" id="setupErr" role="alert"></p>
+        <button type="submit" class="btn primary" style="width:100%;min-height:44px" id="setupBtn">등록하고 시작하기</button>
+      </form>
+      <p class="hint">등록한 비밀번호는 <b>되돌릴 수 없습니다</b>. 안전한 곳에 적어 두세요. (schema.sql 의 <code>master_setup('...')</code> 줄로 미리 정해 두어도 됩니다.)</p>
+    </div>
+  </section>
+
+  <!-- 대시보드 -->
+  <section id="dashView" hidden>
+    <div class="page-head">
+      <p class="kicker">매장 코드 발급 · 구독 관리</p>
+      <h1>매장 <em>목록</em></h1>
+      <p class="lead">결제한 매장에 코드를 발급하고, 만료일을 늘리거나 정지합니다. 코드를 받은 매장은 index.html 에 넣어 직원·사장님 기기와 함께 씁니다.</p>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="toolbar">
+      <div class="find">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <label class="sr-only" for="q">매장 검색</label>
+        <input id="q" type="search" placeholder="매장명·코드 검색" autocomplete="off">
+      </div>
+      <div class="pills" id="pills" role="group" aria-label="상태 필터">
+        <button type="button" class="pill on" data-filter="all">전체</button>
+        <button type="button" class="pill" data-filter="active">이용 중</button>
+        <button type="button" class="pill" data-filter="soon">만료 임박</button>
+        <button type="button" class="pill" data-filter="expired">만료</button>
+        <button type="button" class="pill" data-filter="suspended">정지</button>
+      </div>
+      <button type="button" class="btn primary" id="newBtn">+ 새 매장 발급</button>
+      <button type="button" class="btn ghost" id="reloadBtn" aria-label="새로고침">새로고침</button>
+    </div>
+
+    <div class="slist" id="slist"></div>
+    <p class="hint" id="listHint" hidden></p>
+    <footer class="foot">총괄 관리자 화면 · 이 페이지 주소는 구매자에게 공유하지 마세요. 매장 코드와 구독 기간만 다루며, 매장의 실제 업무 데이터(공지·재고·재무)는 이 화면에서 보이지 않습니다.</footer>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div id="modalRoot"></div>
+
+<script>
+/* ============================================================
+   총괄 관리자 — 매장 코드 발급 · 구독 관리
+   ------------------------------------------------------------
+   config.js 의 SUPABASE_URL / SUPABASE_ANON_KEY 로 모드가 갈린다.
+   · 둘 다 있음 → Supabase RPC(master_*) 사용
+   · 없음        → 로컬 데모(localStorage 'saas.demo.v1') — index.html 데모와 이어진다
+   ============================================================ */
+
+var A = {
+  mode: (SUPABASE_URL && SUPABASE_ANON_KEY) ? 'remote' : 'demo',
+  key: null, stores: [], q: '', filter: 'all', busy: false, timer: null
+};
+
+var DEMO_KEY = 'saas.demo.v1';
+var DEMO_MASTER_KEY = 'demo1234';
+var KEY_STORE = 'saas.master_key';
+
+/* ---------- util ---------- */
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+var K256 = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+];
+function utf8(s) {
+  if (window.TextEncoder) return new TextEncoder().encode(s);
+  var out = [], i, c;
+  for (i = 0; i < s.length; i++) {
+    c = s.charCodeAt(i);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+    else out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return new Uint8Array(out);
+}
+function sha256Bytes(msg) {
+  var l = msg.length, blocks = Math.ceil((l + 9) / 64), buf = new Uint8Array(blocks * 64);
+  buf.set(msg); buf[l] = 0x80;
+  var dv = new DataView(buf.buffer), bits = l * 8;
+  dv.setUint32(blocks * 64 - 8, Math.floor(bits / 4294967296));
+  dv.setUint32(blocks * 64 - 4, bits >>> 0);
+  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  var w = new Uint32Array(64);
+  function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+  for (var b = 0; b < blocks; b++) {
+    for (var t = 0; t < 16; t++) w[t] = dv.getUint32(b * 64 + t * 4);
+    for (t = 16; t < 64; t++) {
+      var s0 = rotr(w[t - 15], 7) ^ rotr(w[t - 15], 18) ^ (w[t - 15] >>> 3);
+      var s1 = rotr(w[t - 2], 17) ^ rotr(w[t - 2], 19) ^ (w[t - 2] >>> 10);
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+    }
+    var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (t = 0; t < 64; t++) {
+      var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25), ch = (e & f) ^ (~e & g);
+      var t1 = (h + S1 + ch + K256[t] + w[t]) >>> 0;
+      var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22), maj = (a & bb) ^ (a & c) ^ (bb & c);
+      var t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = bb; bb = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + bb) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  var out = new Uint8Array(32), odv = new DataView(out.buffer);
+  for (var i = 0; i < 8; i++) odv.setUint32(i * 4, H[i]);
+  return out;
+}
+function toHex(b) { var s = ''; for (var i = 0; i < b.length; i++) s += ('0' + b[i].toString(16)).slice(-2); return s; }
+function sha256hex(s) { return toHex(sha256Bytes(utf8(s))); }
+function randCode() {
+  var out = '', c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (var i = 0; i < 8; i++) out += c.charAt(Math.floor(Math.random() * c.length));
+  return 'ST-' + out.slice(0, 4) + '-' + out.slice(4);
+}
+function pad2(n) { return ('0' + n).slice(-2); }
+function nowIso() { return new Date().toISOString(); }
+function addDaysIso(days, base) {
+  var b = base ? new Date(base).getTime() : Date.now();
+  return new Date(Math.max(b, Date.now()) + days * 86400000).toISOString();
+}
+function fmtDay(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function fmtWhen(iso) {
+  if (!iso) return '—';
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return '—';
+  return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function daysTo(iso) {
+  var d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  var a = new Date(); a.setHours(0, 0, 0, 0);
+  var b = new Date(d.getTime()); b.setHours(0, 0, 0, 0);
+  return Math.round((b - a) / 86400000);
+}
+function normalizeCode(s) { return String(s == null ? '' : s).trim().toUpperCase().replace(/\s+/g, ''); }
+function codeOk(s) { return /^[A-Z0-9][A-Z0-9-]{3,23}$/.test(String(s || '')); }
+
+var toastTm = null;
+function toast(msg) {
+  var t = $('#toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTm);
+  toastTm = setTimeout(function () { t.classList.remove('show'); }, 2400);
+}
+function openModal(html) {
+  var root = $('#modalRoot');
+  root.innerHTML = '<div class="modal" data-modal><div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">' + html + '</div></div>';
+  var dlg = $('[data-modal]', root);
+  dlg.addEventListener('click', function (e) { if (e.target === dlg) closeModal(); });
+  document.addEventListener('keydown', modalKey);
+  var first = $('input, button.primary', dlg);
+  if (first) setTimeout(function () { try { first.focus(); } catch (e) { } }, 40);
+  return dlg;
+}
+function modalKey(e) { if (e.key === 'Escape') closeModal(); }
+function closeModal() {
+  var root = $('#modalRoot');
+  if (root) root.innerHTML = '';
+  document.removeEventListener('keydown', modalKey);
+}
+
+/* ---------- Supabase RPC ---------- */
+function rpc(fn, args) {
+  if (A.mode === 'demo') return Promise.resolve(demoRpc(fn, args || {}));
+  var base = String(SUPABASE_URL).replace(/\/+$/, '');
+  return fetch(base + '/rest/v1/rpc/' + fn, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': 'Bearer ' + SUPABASE_ANON_KEY
+    },
+    body: JSON.stringify(args || {})
+  }).then(function (r) {
+    return r.text().then(function (t) {
+      if (!r.ok) throw new Error('HTTP ' + r.status + (t ? ' · ' + t.slice(0, 120) : ''));
+      if (!t) return null;
+      try { return JSON.parse(t); } catch (e) { throw new Error('서버 응답을 읽지 못했습니다'); }
+    });
+  });
+}
+
+/* ---------- 로컬 데모 저장소 (index.html 과 같은 키) ---------- */
+function demoDefault() {
+  var st = {
+    id: 'demo-sample-01', code: 'SAMPLE-01', name: '샘플 카페 (데모)',
+    is_active: true, expires_at: addDaysIso(14), max_devices: 5,
+    memo: '데모용 샘플 매장', created_at: nowIso(), updated_at: nowIso(),
+    sessions: {}, data: {}, version: 1
+  };
+  return { v: 1, master: { hash: sha256hex('MASTER:' + DEMO_MASTER_KEY) }, stores: { 'SAMPLE-01': st } };
+}
+function demoLoad() {
+  var db = null;
+  try { var raw = localStorage.getItem(DEMO_KEY); if (raw) db = JSON.parse(raw); } catch (e) { db = null; }
+  if (!db || !db.stores) { db = demoDefault(); demoSave(db); }
+  if (!db.master) db.master = { hash: sha256hex('MASTER:' + DEMO_MASTER_KEY) };
+  return db;
+}
+function demoSave(db) { try { localStorage.setItem(DEMO_KEY, JSON.stringify(db)); return true; } catch (e) { return false; } }
+function demoByKey(db, code) {
+  var want = normalizeCode(code);
+  var keys = Object.keys(db.stores || {});
+  for (var i = 0; i < keys.length; i++) {
+    var st = db.stores[keys[i]];
+    if (normalizeCode(st.code || keys[i]) === want) return { key: keys[i], st: st };
+  }
+  return null;
+}
+function demoByStores(db, id) {
+  var keys = Object.keys(db.stores || {});
+  for (var i = 0; i < keys.length; i++) if (db.stores[keys[i]].id === id) return { key: keys[i], st: db.stores[keys[i]] };
+  return null;
+}
+function demoRow(st) {
+  var cut = Date.now() - 10 * 60000;
+  var devs = 0, last = null;
+  Object.keys(st.sessions || {}).forEach(function (d) {
+    var s = st.sessions[d];
+    if ((s.last_seen || 0) > cut) devs++;
+    if (!last || (s.last_seen || 0) > new Date(last).getTime()) last = new Date(s.last_seen || 0).toISOString();
+  });
+  return {
+    id: st.id, code: st.code, name: st.name, is_active: st.is_active, expires_at: st.expires_at,
+    max_devices: st.max_devices, memo: st.memo || '', created_at: st.created_at,
+    devices: devs, last_seen: last, version: st.version || 0, data_at: st.updated_at || null
+  };
+}
+function demoRpc(fn, a) {
+  var db = demoLoad();
+  if (fn === 'master_status') return { ok: true, has_key: !!db.master.hash };
+  if (fn === 'master_setup') {
+    if (String(a.p_key || '').length < 8) return { ok: false, reason: 'weak_key' };
+    if (db.master.hash) return { ok: false, reason: 'already_set' };
+    db.master.hash = sha256hex('MASTER:' + a.p_key);
+    demoSave(db);
+    return { ok: true };
+  }
+  if (fn === 'master_login') {
+    if (!db.master.hash) return { ok: false, reason: 'no_key' };
+    return sha256hex('MASTER:' + a.p_key) === db.master.hash ? { ok: true } : { ok: false, reason: 'bad_key' };
+  }
+  if (!db.master.hash || sha256hex('MASTER:' + a.p_key) !== db.master.hash) return { ok: false, reason: 'auth' };
+
+  if (fn === 'master_list') {
+    var rows = Object.keys(db.stores).map(function (k) { return demoRow(db.stores[k]); });
+    rows.sort(function (x, y) { return String(y.created_at).localeCompare(String(x.created_at)); });
+    return { ok: true, stores: rows };
+  }
+  if (fn === 'master_issue') {
+    var code = normalizeCode(a.p_code || '');
+    if (code && !codeOk(code)) return { ok: false, reason: 'bad_code' };
+    if (code && demoByKey(db, code)) return { ok: false, reason: 'duplicate' };
+    var tries = 0;
+    while (!code) { code = randCode(); if (!demoByKey(db, code)) break; if (++tries > 20) return { ok: false, reason: 'code_gen' }; }
+    var days = Math.min(3650, Math.max(1, parseInt(a.p_days, 10) || 30));
+    var maxd = Math.min(20, Math.max(1, parseInt(a.p_devices, 10) || 3));
+    var st = {
+      id: 'demo-' + code.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      code: code, name: String(a.p_name || '내 매장').slice(0, 40) || '내 매장',
+      is_active: true, expires_at: addDaysIso(days), max_devices: maxd, memo: '',
+      created_at: nowIso(), updated_at: nowIso(), sessions: {}, data: {}, version: 1
+    };
+    db.stores[code] = st;
+    demoSave(db);
+    return { ok: true, id: st.id, code: code };
+  }
+  if (fn === 'master_extend' || fn === 'master_set_expiry' || fn === 'master_set_active' || fn === 'master_set_devices') {
+    var hit = demoByStores(db, a.p_id);
+    if (!hit) return { ok: false, reason: 'missing' };
+    var st2 = hit.st;
+    if (fn === 'master_extend') st2.expires_at = addDaysIso(Math.min(3650, Math.max(1, parseInt(a.p_days, 10) || 30)), st2.expires_at);
+    else if (fn === 'master_set_expiry') st2.expires_at = a.p_until;
+    else if (fn === 'master_set_active') st2.is_active = !!a.p_active;
+    else st2.max_devices = Math.min(20, Math.max(1, parseInt(a.p_max, 10) || 1));
+    st2.updated_at = nowIso();
+    demoSave(db);
+    return { ok: true };
+  }
+  return { ok: false, reason: 'unknown' };
+}
+
+/* ---------- 화면 ---------- */
+function setMode() {
+  var b = $('#modeBadge');
+  if (!b) return;
+  b.textContent = A.mode === 'demo' ? '로컬 데모' : 'Supabase 연결';
+  b.className = 'mode-badge' + (A.mode === 'demo' ? '' : ' remote');
+  var hint = $('#loginHint');
+  if (hint) {
+    hint.innerHTML = A.mode === 'demo'
+      ? '로컬 데모 모드입니다. 기본 비밀번호는 <code>' + DEMO_MASTER_KEY + '</code> 이고, 여기서 발급한 코드는 <b>같은 브라우저에서 연 index.html 데모</b>와 바로 이어집니다. Supabase 두 줄을 채우면 실제 서비스로 바뀝니다.'
+      : '비밀번호는 Supabase 에 bcrypt 해시로 저장됩니다. 5회 이상 틀리면 잠시 뒤 다시 시도하세요.';
+  }
+}
+function showView(id) {
+  ['#loginView', '#setupView', '#dashView'].forEach(function (v) {
+    var el = $(v);
+    if (el) el.hidden = (v !== id);
+  });
+  var lo = $('#logoutBtn');
+  if (lo) lo.hidden = (id !== '#dashView');
+}
+
+function statusOf(st) {
+  var dl = daysTo(st.expires_at);
+  if (!st.is_active) return { key: 'suspended', label: '정지', cls: 'neg', dl: dl };
+  if (dl !== null && dl < 0) return { key: 'expired', label: '만료', cls: 'neg', dl: dl };
+  if (dl !== null && dl <= 7) return { key: 'soon', label: '만료 임박 · D-' + dl, cls: 'warn', dl: dl };
+  return { key: 'active', label: (dl === null ? '이용 중' : '이용 중 · D-' + dl), cls: 'pos', dl: dl };
+}
+
+function renderList() {
+  var q = String(A.q || '').trim().toLowerCase();
+  var rows = A.stores.filter(function (st) {
+    var s = statusOf(st);
+    if (A.filter !== 'all') {
+      if (A.filter === 'active' && s.key !== 'active') return false;
+      if (A.filter === 'soon' && s.key !== 'soon') return false;
+      if (A.filter === 'expired' && s.key !== 'expired') return false;
+      if (A.filter === 'suspended' && s.key !== 'suspended') return false;
+    }
+    if (!q) return true;
+    return (String(st.name) + ' ' + String(st.code)).toLowerCase().indexOf(q) >= 0;
+  });
+  var box = $('#slist');
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = '<div class="empty">' + (A.stores.length ? '조건에 맞는 매장이 없습니다.' : '아직 발급한 매장이 없습니다. [+ 새 매장 발급]으로 첫 코드를 만들어 보세요.') + '</div>';
+  } else {
+    box.innerHTML = rows.map(function (st) {
+      var s = statusOf(st);
+      var devTxt = (st.devices || 0) + '/' + (st.max_devices || 0);
+      return '<article class="scard' + (st.is_active ? '' : ' off') + '" data-card="' + esc(st.id) + '">' +
+        '<div class="scard-h">' +
+          '<div class="scard-t"><b>' + esc(st.name) + '</b><span class="code">' + esc(st.code) + '</span></div>' +
+          '<span class="badge ' + s.cls + '">' + esc(s.label) + '</span>' +
+        '</div>' +
+        (st.memo ? '<p class="memo">' + esc(st.memo) + '</p>' : '') +
+        '<div class="scard-meta">' +
+          '<span>만료 <b>' + fmtDay(st.expires_at) + '</b></span>' +
+          '<span>동시 접속 <b>' + devTxt + '</b>대</span>' +
+          '<span>최근 접속 <b>' + fmtWhen(st.last_seen) + '</b></span>' +
+          '<span>데이터 <b>v' + (st.version || 0) + '</b></span>' +
+        '</div>' +
+        '<div class="scard-acts">' +
+          '<button type="button" class="btn sm" data-act="extend" data-id="' + esc(st.id) + '" data-days="30">+30일</button>' +
+          '<button type="button" class="btn sm" data-act="extend" data-id="' + esc(st.id) + '" data-days="90">+90일</button>' +
+          '<button type="button" class="btn sm ghost" data-act="expiry" data-id="' + esc(st.id) + '">기간 지정</button>' +
+          '<button type="button" class="btn sm ghost" data-act="devices" data-id="' + esc(st.id) + '">기기 수</button>' +
+          (st.is_active
+            ? '<button type="button" class="btn sm danger" data-act="suspend" data-id="' + esc(st.id) + '">정지</button>'
+            : '<button type="button" class="btn sm" data-act="resume" data-id="' + esc(st.id) + '">정지 해제</button>') +
+          '<button type="button" class="btn sm ghost" data-act="copy" data-id="' + esc(st.id) + '">코드 복사</button>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+  var hint = $('#listHint');
+  if (hint) {
+    hint.hidden = false;
+    hint.innerHTML = A.mode === 'demo'
+      ? '데모 모드: 여기서 발급·연장·정지한 내용이 <b>이 브라우저의 index.html 데모</b>에 그대로 적용됩니다. (샘플 코드 <code>SAMPLE-01</code>)'
+      : '코드를 바꿔야 하면 매장 사장님이 index.html → 관리자 전용 → 매장 코드에서 직접 재발급할 수 있습니다.';
+  }
+}
+
+function renderKpis() {
+  var total = A.stores.length, active = 0, soon = 0, expired = 0, susp = 0, devices = 0;
+  A.stores.forEach(function (st) {
+    var s = statusOf(st);
+    if (s.key === 'active') active++;
+    else if (s.key === 'soon') soon++;
+    else if (s.key === 'expired') expired++;
+    else susp++;
+    devices += (st.devices || 0);
+  });
+  var el = $('#kpis');
+  if (!el) return;
+  el.innerHTML =
+    '<div class="kpi"><span>전체 매장</span><b>' + total + '<small>곳</small></b></div>' +
+    '<div class="kpi pos"><span>이용 중</span><b>' + active + '<small>곳</small></b></div>' +
+    '<div class="kpi warn"><span>만료 임박(7일)</span><b>' + soon + '<small>곳</small></b></div>' +
+    '<div class="kpi neg"><span>만료·정지</span><b>' + (expired + susp) + '<small>곳</small></b></div>' +
+    '<div class="kpi"><span>접속 기기</span><b>' + devices + '<small>대</small></b></div>';
+}
+
+function loadList(silent) {
+  if (!A.key) return Promise.resolve();
+  return rpc('master_list', { p_key: A.key, p_q: '', p_filter: 'all' }).then(function (res) {
+    if (!res || !res.ok) {
+      if (res && res.reason === 'auth') { lockOut(); return; }
+      if (!silent) toast('목록을 불러오지 못했습니다');
+      return;
+    }
+    A.stores = res.stores || [];
+    renderKpis();
+    renderList();
+  }).catch(function (e) {
+    if (!silent) toast('서버에 연결하지 못했습니다: ' + (e && e.message ? e.message : ''));
+  });
+}
+
+function lockOut() {
+  A.key = null;
+  try { sessionStorage.removeItem(KEY_STORE); } catch (e) { }
+  showView('#loginView');
+  $('#loginErr').textContent = '관리자 비밀번호가 만료되었거나 달라졌습니다. 다시 넣어 주세요.';
+}
+
+/* ---------- 로그인 / 설정 ---------- */
+function doLogin() {
+  var key = String($('#masterKey').value || '');
+  if (key.length < 4) { $('#loginErr').textContent = '비밀번호를 입력하세요.'; return; }
+  var btn = $('#loginBtn');
+  btn.disabled = true; btn.textContent = '확인 중…';
+  rpc('master_login', { p_key: key }).then(function (res) {
+    btn.disabled = false; btn.textContent = '시작하기';
+    if (res && res.ok) {
+      A.key = key;
+      try { sessionStorage.setItem(KEY_STORE, key); } catch (e) { }
+      $('#loginErr').textContent = '';
+      $('#masterKey').value = '';
+      enterDash();
+    } else if (res && res.reason === 'no_key') {
+      showView('#setupView');
+    } else {
+      $('#loginErr').textContent = '비밀번호가 맞지 않습니다.';
+    }
+  }).catch(function (e) {
+    btn.disabled = false; btn.textContent = '시작하기';
+    $('#loginErr').textContent = '서버에 연결하지 못했습니다. ' + (e && e.message ? e.message : '');
+  });
+}
+
+function doSetup() {
+  var k1 = String($('#setupKey').value || ''), k2 = String($('#setupKey2').value || '');
+  var err = $('#setupErr');
+  if (k1.length < 8) { err.textContent = '8자 이상으로 정해 주세요.'; return; }
+  if (k1 !== k2) { err.textContent = '두 칸이 서로 다릅니다.'; return; }
+  var btn = $('#setupBtn');
+  btn.disabled = true; btn.textContent = '등록 중…';
+  rpc('master_setup', { p_key: k1 }).then(function (res) {
+    btn.disabled = false; btn.textContent = '등록하고 시작하기';
+    if (res && res.ok) { A.key = k1; try { sessionStorage.setItem(KEY_STORE, k1); } catch (e) { } enterDash(); toast('관리자 비밀번호를 등록했습니다'); return; }
+    if (res && res.reason === 'already_set') { err.textContent = '이미 등록된 비밀번호가 있습니다. 로그인하세요.'; showView('#loginView'); return; }
+    err.textContent = '등록하지 못했습니다.';
+  }).catch(function (e) {
+    btn.disabled = false; btn.textContent = '등록하고 시작하기';
+    err.textContent = '서버에 연결하지 못했습니다. ' + (e && e.message ? e.message : '');
+  });
+}
+
+function enterDash() {
+  showView('#dashView');
+  loadList(false);
+  if (A.timer) clearInterval(A.timer);
+  A.timer = setInterval(function () { loadList(true); }, A.mode === 'demo' ? 5000 : 20000);
+}
+
+/* ---------- 동작 ---------- */
+function findStore(id) {
+  return A.stores.filter(function (s) { return String(s.id) === String(id); })[0] || null;
+}
+
+function actExtend(id, days) {
+  var st = findStore(id);
+  if (!st) return;
+  rpc('master_extend', { p_key: A.key, p_id: id, p_days: days }).then(function (res) {
+    if (res && res.ok) { toast('만료일을 ' + days + '일 늘렸습니다'); loadList(true); }
+    else toast('연장하지 못했습니다');
+  }).catch(function () { toast('서버에 연결하지 못했습니다'); });
+}
+function actResume(id) {
+  rpc('master_set_active', { p_key: A.key, p_id: id, p_active: true }).then(function (res) {
+    if (res && res.ok) { toast('정지를 풀었습니다'); loadList(true); } else toast('해제하지 못했습니다');
+  }).catch(function () { toast('서버에 연결하지 못했습니다'); });
+}
+function modalSuspend(id) {
+  var st = findStore(id);
+  if (!st) return;
+  openModal(
+    '<h2 id="modalTitle">매장 정지</h2>' +
+    '<p><b>' + esc(st.name) + '</b> (' + esc(st.code) + ') 매장을 정지하면 <b>모든 기기에서 즉시 열리지 않습니다</b>. 미납·무단 공유를 멈출 때 쓰세요. 언제든 [정지 해제]로 되돌릴 수 있습니다.</p>' +
+    '<div class="modal-actions"><button type="button" class="btn" data-act="modal-close">취소</button>' +
+    '<button type="button" class="btn danger" data-act="do-suspend" data-id="' + esc(id) + '">정지하기</button></div>'
+  );
+}
+function modalExpiry(id) {
+  var st = findStore(id);
+  if (!st) return;
+  openModal(
+    '<h2 id="modalTitle">만료일 직접 지정</h2>' +
+    '<p>지금 만료일은 <b>' + fmtDay(st.expires_at) + '</b> 입니다. 새 만료일을 고르세요.</p>' +
+    '<div class="field"><label for="until">새 만료일</label>' +
+      '<input id="until" class="input" type="date" value="' + fmtDay(st.expires_at) + '"></div>' +
+    '<p class="err" data-err></p>' +
+    '<div class="modal-actions"><button type="button" class="btn" data-act="modal-close">취소</button>' +
+    '<button type="button" class="btn primary" data-act="do-expiry" data-id="' + esc(id) + '">저장</button></div>'
+  );
+}
+function modalDevices(id) {
+  var st = findStore(id);
+  if (!st) return;
+  openModal(
+    '<h2 id="modalTitle">최대 접속 기기 수</h2>' +
+    '<p><b>' + esc(st.name) + '</b> 매장이 <b>동시에</b> 접속할 수 있는 기기 수입니다(1~20). 지금 ' + (st.devices || 0) + '대 접속 중입니다.</p>' +
+    '<div class="field"><label for="maxd">최대 기기 수</label>' +
+      '<input id="maxd" class="input" type="number" min="1" max="20" value="' + (st.max_devices || 1) + '"></div>' +
+    '<p class="err" data-err></p>' +
+    '<div class="modal-actions"><button type="button" class="btn" data-act="modal-close">취소</button>' +
+    '<button type="button" class="btn primary" data-act="do-devices" data-id="' + esc(id) + '">저장</button></div>'
+  );
+}
+function modalIssue() {
+  openModal(
+    '<h2 id="modalTitle">새 매장 발급</h2>' +
+    '<p>결제를 확인한 매장에 코드를 만들어 줍니다. 코드와 함께 안내할 기간·기기 수를 정하세요.</p>' +
+    '<form data-issue-form novalidate>' +
+      '<div class="field"><label for="issName">매장 이름</label>' +
+        '<input id="issName" class="input" type="text" maxlength="40" placeholder="예: OO동 카페" value="내 매장"></div>' +
+      '<div class="field"><label>구독 기간</label>' +
+        '<div class="seg">' +
+          '<label><input type="radio" name="issDays" value="30" checked><span>30일</span></label>' +
+          '<label><input type="radio" name="issDays" value="90"><span>90일</span></label>' +
+          '<label><input type="radio" name="issDays" value="365"><span>1년</span></label>' +
+        '</div></div>' +
+      '<div class="field"><label for="issDev">최대 동시 접속 기기 수 (1~20)</label>' +
+        '<input id="issDev" class="input" type="number" min="1" max="20" value="3"></div>' +
+      '<div class="field"><label for="issCode">코드 직접 지정 (선택 · 비우면 자동)</label>' +
+        '<input id="issCode" class="input code" type="text" maxlength="24" placeholder="예: CAFE-2026" autocomplete="off"></div>' +
+      '<p class="err" data-err></p>' +
+      '<div class="modal-actions"><button type="button" class="btn" data-act="modal-close">취소</button>' +
+      '<button type="submit" class="btn primary">발급하기</button></div>' +
+    '</form>'
+  );
+  $('[data-issue-form]').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = String($('#issName').value || '').trim() || '내 매장';
+    var days = parseInt(($('input[name="issDays"]:checked') || {}).value || '30', 10);
+    var dev = parseInt($('#issDev').value || '3', 10);
+    var code = normalizeCode($('#issCode').value || '');
+    var err = $('[data-err]');
+    if (code && !codeOk(code)) { err.textContent = '코드는 영문·숫자·- 로 4~24자입니다.'; return; }
+    var btn = $('[data-issue-form] button.primary');
+    if (btn) { btn.disabled = true; btn.textContent = '발급 중…'; }
+    rpc('master_issue', { p_key: A.key, p_name: name, p_days: days, p_devices: dev, p_code: code || null }).then(function (res) {
+      if (btn) { btn.disabled = false; btn.textContent = '발급하기'; }
+      if (!res || !res.ok) {
+        var m = { bad_code: '코드 형식이 올바르지 않습니다.', duplicate: '이미 쓰는 코드입니다.', auth: '관리자 인증이 만료되었습니다.' };
+        err.textContent = m[res && res.reason] || '발급하지 못했습니다.';
+        return;
+      }
+      loadList(true);
+      openModal(
+        '<h2 id="modalTitle">매장 코드를 발급했습니다</h2>' +
+        '<p>이 코드를 구매자에게 알려 주세요. 매장은 index.html 첫 화면에 이 코드를 넣으면 바로 열립니다.</p>' +
+        '<div class="code-box"><b>' + esc(res.code) + '</b>' +
+          '<button type="button" class="btn sm ghost" data-act="copy-code" data-code="' + esc(res.code) + '">복사</button></div>' +
+        '<p class="memo">매장 <b>' + esc(name) + '</b> · 기간 ' + days + '일 · 동시 접속 ' + dev + '대</p>' +
+        '<div class="modal-actions"><button type="button" class="btn primary" data-act="modal-close">확인</button></div>'
+      );
+      toast('매장 코드를 발급했습니다');
+    }).catch(function (e) {
+      if (btn) { btn.disabled = false; btn.textContent = '발급하기'; }
+      err.textContent = '서버에 연결하지 못했습니다. ' + (e && e.message ? e.message : '');
+    });
+  });
+}
+
+function copyCode(code) {
+  var done = function (ok) { toast(ok ? '코드를 복사했습니다: ' + code : '코드: ' + code); };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+      navigator.clipboard.writeText(code).then(function () { done(true); }, function () { done(false); });
+      return;
+    }
+  } catch (e) { }
+  done(false);
+}
+
+/* ---------- 이벤트 ---------- */
+function onClick(e) {
+  var pill = e.target.closest('.pill[data-filter]');
+  if (pill) {
+    A.filter = pill.getAttribute('data-filter');
+    $$('.pill').forEach(function (p) { p.classList.toggle('on', p === pill); });
+    renderList();
+    return;
+  }
+  var el = e.target.closest('[data-act]');
+  if (!el) return;
+  var act = el.getAttribute('data-act');
+  var id = el.getAttribute('data-id');
+  if (act === 'modal-close') { closeModal(); return; }
+  if (act === 'extend') { actExtend(id, parseInt(el.getAttribute('data-days'), 10) || 30); return; }
+  if (act === 'expiry') { modalExpiry(id); return; }
+  if (act === 'devices') { modalDevices(id); return; }
+  if (act === 'suspend') { modalSuspend(id); return; }
+  if (act === 'resume') { actResume(id); return; }
+  if (act === 'copy') { var st = findStore(id); if (st) copyCode(st.code); return; }
+  if (act === 'copy-code') { copyCode(el.getAttribute('data-code') || ''); return; }
+  if (act === 'do-suspend') {
+    rpc('master_set_active', { p_key: A.key, p_id: id, p_active: false }).then(function (res) {
+      closeModal();
+      if (res && res.ok) { toast('매장을 정지했습니다'); loadList(true); } else toast('정지하지 못했습니다');
+    }).catch(function () { toast('서버에 연결하지 못했습니다'); });
+    return;
+  }
+  if (act === 'do-expiry') {
+    var v = $('#until').value;
+    var err = $('[data-err]');
+    if (!v) { err.textContent = '날짜를 고르세요.'; return; }
+    var iso = new Date(v + 'T23:59:59').toISOString();
+    rpc('master_set_expiry', { p_key: A.key, p_id: id, p_until: iso }).then(function (res) {
+      if (res && res.ok) { closeModal(); toast('만료일을 ' + v + ' 로 바꿨습니다'); loadList(true); }
+      else err.textContent = '저장하지 못했습니다.';
+    }).catch(function () { err.textContent = '서버에 연결하지 못했습니다.'; });
+    return;
+  }
+  if (act === 'do-devices') {
+    var n = parseInt($('#maxd').value || '0', 10);
+    var err2 = $('[data-err]');
+    if (!(n >= 1 && n <= 20)) { err2.textContent = '1~20 사이로 넣으세요.'; return; }
+    rpc('master_set_devices', { p_key: A.key, p_id: id, p_max: n }).then(function (res) {
+      if (res && res.ok) { closeModal(); toast('최대 기기 수를 ' + n + '대로 바꿨습니다'); loadList(true); }
+      else err2.textContent = '저장하지 못했습니다.';
+    }).catch(function () { err2.textContent = '서버에 연결하지 못했습니다.'; });
+    return;
+  }
+}
+
+function boot() {
+  setMode();
+  document.addEventListener('click', onClick);
+  $('#loginForm').addEventListener('submit', function (e) { e.preventDefault(); doLogin(); });
+  $('#setupForm').addEventListener('submit', function (e) { e.preventDefault(); doSetup(); });
+  $('#newBtn').addEventListener('click', modalIssue);
+  $('#reloadBtn').addEventListener('click', function () { loadList(false).then(function () { toast('새로고침했습니다'); }); });
+  $('#logoutBtn').addEventListener('click', function () {
+    A.key = null;
+    try { sessionStorage.removeItem(KEY_STORE); } catch (e) { }
+    if (A.timer) { clearInterval(A.timer); A.timer = null; }
+    showView('#loginView');
+    toast('로그아웃했습니다');
+  });
+  $('#q').addEventListener('input', function () { A.q = $('#q').value; renderList(); });
+  window.addEventListener('storage', function (e) {
+    if (e && e.key === DEMO_KEY && A.mode === 'demo' && A.key) loadList(true);
+  });
+
+  /* 이전 세션 */
+  var saved = null;
+  try { saved = sessionStorage.getItem(KEY_STORE); } catch (e) { }
+  rpc('master_status', {}).then(function (res) {
+    if (A.mode === 'remote' && res && res.ok && !res.has_key) { showView('#setupView'); return; }
+    if (!saved) { showView('#loginView'); return; }
+    rpc('master_login', { p_key: saved }).then(function (r2) {
+      if (r2 && r2.ok) { A.key = saved; enterDash(); } else showView('#loginView');
+    }).catch(function () { showView('#loginView'); });
+  }).catch(function () {
+    showView('#loginView');
+    $('#loginErr').textContent = 'Supabase에 연결하지 못했습니다. config 의 URL·키를 확인하세요.';
+  });
+}
+
+window.__ADMIN = {
+  state: function () { return { mode: A.mode, loggedIn: !!A.key, count: A.stores.length, filter: A.filter, q: A.q }; },
+  stores: function () { return A.stores.map(function (s) { return { id: s.id, code: s.code, name: s.name, active: s.is_active, expires: s.expires_at, max: s.max_devices, devices: s.devices }; }); },
+  demo: function () { return demoLoad(); },
+  load: function () { return loadList(false); }
+};
+
+boot();
+
+</script>
+</body>
+</html>
