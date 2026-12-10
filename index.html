@@ -3,6 +3,15 @@
      ⚙️ 설정: 바로 아래 <script> 의 두 줄
         SUPABASE_URL / SUPABASE_ANON_KEY 만 바꾸면 됩니다.
         자세한 순서는 같은 폴더의 SETUP_GUIDE.md 를 보세요.
+
+     v1.4.3 (2026-12-10) 수정
+       · 보건증 날짜 칸: 연/월/일을 한 조각씩 입력하는 중(value=''·badInput)에
+         이미 넣어 둔 날짜가 지워지는 문제 수정 — 완성된 YYYY-MM-DD 일 때만 저장
+       · 말머리 이름을 고치면 ‘새 작업 항목’ 드롭다운 글자가 바로 바뀜
+       · ‘재검수2’를 처럼 받침에 따라 을/를 자동 선택
+       · 검색어가 비어 있으면 검색창의 × 숨김
+       · 매장 코드 화면: 다시 입력하면 지난 오류 문구가 바로 지워짐
+       · 공지 삭제 확인 문구 띄어쓰기(삭제합니다. 되돌릴 수 없습니다.)
      ============================================================ -->
 <html lang="ko">
 <head>
@@ -308,6 +317,7 @@ footer.foot{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 30px
 .find-x{border:0;background:transparent;color:var(--ink3);font:inherit;font-size:17px;line-height:1;
   width:26px;height:26px;border-radius:50%;cursor:pointer;flex:none;display:grid;place-items:center;padding:0}
 .find-x:hover{background:var(--soft);color:var(--accent)}
+.find-x[hidden]{display:none}   /* 검색어가 비어 있으면 × 는 숨긴다(지울 것이 없음) */
 .find-n{font-size:11.5px;font-weight:800;color:var(--ink3);white-space:nowrap;font-variant-numeric:tabular-nums}
 .catpills{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 11px}
 .catpill{border:1px solid var(--line);background:var(--bg);color:var(--ink2);border-radius:999px;
@@ -1417,6 +1427,21 @@ function hideToast() {
   var t = $('#toast');
   if (t) t.classList.remove('show');
 }
+/* ---------- 조사(을/를) 고르기 ----------
+   ‘재검수2’을 → ‘재검수2’를 처럼 이름 뒤 조사는 받침에 따라 달라진다.
+   한글은 종성 유무로, 숫자는 읽는 소리(영 일 이 삼 사 오 육 칠 팔 구)의 받침으로 정하고,
+   영문·기호 등은 을로 둔다. */
+var DIGIT_JONG = { '0': 1, '1': 1, '2': 0, '3': 1, '4': 0, '5': 0, '6': 1, '7': 1, '8': 1, '9': 0 };
+function endsWithJong(word) {
+  var s = String(word == null ? '' : word).trim();
+  if (!s) return false;
+  var ch = s.charAt(s.length - 1), code = s.charCodeAt(s.length - 1);
+  if (code >= 0xAC00 && code <= 0xD7A3) return ((code - 0xAC00) % 28) !== 0;   // 한글: 종성 있으면 을
+  if (code >= 0x30 && code <= 0x39) return !!DIGIT_JONG[ch];                    // 숫자: 읽는 소리 기준
+  return true;                                                                  // 영문·기호 등은 을
+}
+function josaEul(word) { return endsWithJong(word) ? '을' : '를'; }
+
 function toast(msg) {
   var t = $('#toast');
   if (!t) return;
@@ -1771,7 +1796,8 @@ function findBarHtml(kind, f, placeholder) {
     '<div class="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/></svg>' +
       '<input type="search" data-find="' + kind + '" value="' + esc(f.q) + '" placeholder="' + esc(placeholder) + '"' +
         ' aria-label="' + esc(placeholder) + '" autocomplete="off">' +
-      '<button type="button" class="find-x" data-act="find-clear" data-target="' + kind + '" aria-label="검색어 지우기">×</button></div>' +
+      '<button type="button" class="find-x" data-act="find-clear" data-target="' + kind + '" aria-label="검색어 지우기"' +
+        (String(f.q || '') ? '' : ' hidden') + '>×</button></div>' +
     '<span class="find-n" data-out="' + kind + '-findn">표시 ' + S.items.length + ' / ' + S.items.length + '</span>' +
   '</div>';
 }
@@ -1803,6 +1829,9 @@ function syncFilterChrome(kind) {
   });
   var input = $('[data-find="' + kind + '"]');
   if (input && input.value !== f.q) input.value = f.q;
+  /* × 는 검색어가 있을 때만 보인다(빈 칸에는 지울 것이 없음) */
+  var xb = $('.find-x[data-target="' + kind + '"]');
+  if (xb) xb.hidden = !String(f.q || '');
 }
 /* 행은 모두 그려 두고 보이기만 바꾼다 → 검색해도 입력한 수량·메모가 그대로 남는다 */
 function applyListFilter(kind) {
@@ -3022,21 +3051,49 @@ function healthInput(e) {
   if (key === 'name') {
     rec.name = String(f.value || '').slice(0, 12);
   } else {
-    /* 날짜 칸: 연도 4자리(1900~2100)·YYYY-MM-DD 만 받는다.
-       6자리 오입력 등 잘못된 값은 저장하지 않고, 칸을 직전 값으로 되돌린다(모르는 만료일을 만들지 않음). */
+    /* 날짜 칸(type="date")은 연·월·일을 한 조각씩 받는 동안 value 가 '' 이 되고,
+       범위를 벗어난 조각을 넣으면 validity.badInput 이 켜진다.
+       그 중간 상태를 저장하거나 칸을 덮어쓰면 이미 넣어 둔 날짜가 지워지므로,
+       완성된 YYYY-MM-DD 일 때만 저장한다(모르는 만료일을 만들지 않음). */
+    var v = f.validity;
     var raw = String(f.value == null ? '' : f.value).trim();
-    if (raw && !dateParts(raw)) {
+    if (v && (v.badInput || v.typeMismatch)) {
+      /* 아직 조각이 모자라거나 범위를 벗어난 입력: 입력 중에는 가만히 두고,
+         칸에서 손을 뗀(change) 뒤에도 그대로면 직전 값으로 되돌린다. */
+      if (e.type === 'change') f.value = (key === 'exam' ? rec.exam : rec.expire) || '';
+      return;
+    }
+    if (!raw) {
+      /* 빈 값: 입력 도중(input)일 수 있으니 저장하지 않는다.
+         손을 뗀(change) 뒤에도 비어 있을 때만 ‘지움’으로 저장한다. */
+      if (e.type !== 'change') return;
+      if (key === 'exam') {
+        if (!rec.exam) return;
+        rec.exam = '';
+        rec.expire = '';
+        var ex0 = $('[data-hl="' + id + '"][data-key="expire"]');
+        if (ex0) ex0.value = '';
+      } else if (rec.expire) {
+        rec.expire = '';
+      } else {
+        return;
+      }
+      saveOwner();
+      refreshHealth();
+      return;
+    }
+    if (!dateParts(raw)) {
       f.value = (key === 'exam' ? rec.exam : rec.expire) || '';
       toast('날짜는 연도 4자리(1900~2100) · YYYY-MM-DD 형식으로 넣어 주세요');
       return;
     }
     if (key === 'exam') {
-      rec.exam = raw ? raw : '';
-      rec.expire = rec.exam ? addOneYear(rec.exam) : '';
+      rec.exam = raw;
+      rec.expire = addOneYear(raw);
       var ex = $('[data-hl="' + id + '"][data-key="expire"]');
       if (ex) ex.value = rec.expire;
     } else {
-      rec.expire = raw ? raw : '';
+      rec.expire = raw;
     }
   }
   saveOwner();
@@ -3129,6 +3186,16 @@ function holidaySetHtml() {
 }
 
 /* ---------- 작업 체크리스트 (말머리 관리) ---------- */
+/* 말머리 이름을 고쳤을 때, 화면을 다시 그리지 않고(입력 중인 칸의 포커스·커서 유지)
+   말머리 이름을 보여 주는 드롭다운 글자만 바로 맞춘다. */
+function syncTaskPartLabels() {
+  $$('select[data-cf="taskitem"][data-key="part"], #newTaskPart').forEach(function (sel) {
+    Array.prototype.forEach.call(sel.options, function (op) {
+      var p = S.taskList[+op.value];
+      if (p && op.textContent !== p.part) op.textContent = p.part;
+    });
+  });
+}
 function partOptionsHtml(sel) {
   return S.taskList.map(function (p, i) {
     return '<option value="' + i + '"' + (String(sel) === String(i) ? ' selected' : '') + '>' + esc(p.part) + '</option>';
@@ -3535,6 +3602,7 @@ function settingInput(e) {
     }
     tp.part = pnm;
     saveTaskList();
+    syncTaskPartLabels();     // ‘새 작업 항목’ 드롭다운·항목 이동 칸의 이름도 바로 바뀐다
     return;
   }
 
@@ -4271,7 +4339,7 @@ function signIn(res, code) {
   if (LS.get('sc.health.alert', null) === null) LS.set('sc.health.alert', S.healthAlert);
   startPoll();
   updateSyncUi();
-  toast('매장 ‘' + CLOUD.storeName + '’을 열었습니다');
+  toast('매장 ‘' + CLOUD.storeName + '’' + josaEul(CLOUD.storeName) + ' 열었습니다');
 }
 
 /* ---------- 부팅 ---------- */
@@ -4285,6 +4353,11 @@ function cloudBoot() {
   if (codeInput) {
     codeInput.addEventListener('input', function () {
       codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
+      /* 다시 입력하기 시작하면 지난 오류 문구(‘코드가 없습니다’ 등)를 바로 지운다.
+         서버 확인 중(busy)에는 진행 안내를 건드리지 않는다. */
+      if (CLOUD.busy) return;
+      var gm = $('#gateMsg');
+      if (gm && gm.innerHTML) gateMsg('', '');
     });
   }
   document.addEventListener('click', onGateClick);
@@ -4809,7 +4882,7 @@ function onClick(e) {
       var nrow = S.notices.filter(function (n) { return n.id === nid; })[0];
       var ntitle = nrow && nrow.title ? nrow.title : '선택한 공지';
       askConfirm('공지 삭제',
-        '‘<b>' + esc(ntitle) + '</b>’ 공지를 삭제합니다.<br>되돌릴 수 없습니다.',
+        '‘<b>' + esc(ntitle) + '</b>’ 공지를 삭제합니다. 되돌릴 수 없습니다.',
         '삭제', function () {
           S.notices = S.notices.filter(function (n) { return n.id !== nid; });
           saveNotices(); render();
@@ -5025,7 +5098,7 @@ function boot() {
 
 /* ---------- 검수용 훅 (관리자 데이터는 잠금 상태에서 꺼낼 수 없음) ---------- */
 window.__APP = {
-  version: '1.4.2',
+  version: '1.4.3',
   state: function () { return { mode: S.mode, tab: S.tab, ownerUnlocked: !!S.owner }; },
   role: function () { return S.role; },
   pinMeta: function () { var m = pinState(); return { ownerDef: !!m.owner.def, managerDef: !!m.manager.def }; },
