@@ -1447,9 +1447,11 @@ function renderChrome() {
   document.body.classList.toggle('owner-mode', isOwner);
 
   if (isOwner) {
+    /* PIN 변경·매장 코드는 사장님(role==='owner') 전용 — 매니저 화면에는 두 버튼을 아예 그리지 않는다. */
     top.innerHTML =
-      '<button type="button" class="btn sm ghost" data-act="change-pin">PIN 변경</button>' +
-      (isManager ? '' : '<button type="button" class="btn sm ghost" data-act="store-code">매장 코드</button>') +
+      (isManager ? '' :
+        '<button type="button" class="btn sm ghost" data-act="change-pin">PIN 변경</button>' +
+        '<button type="button" class="btn sm ghost" data-act="store-code">매장 코드</button>') +
       '<button type="button" class="btn sm" data-act="admin-exit">돌아가기</button>';
   } else {
     top.innerHTML =
@@ -2141,12 +2143,17 @@ function syncItemsFromOwner() {
   saveItems();
 }
 
-/* ---------- PIN 변경 (사장님·매니저 각각) ---------- */
+/* ---------- PIN 변경 (사장님 전용) ----------
+   매니저(role!=='owner')는 PIN 변경 화면을 열 수 없다: 버튼을 그리지 않고,
+   콘솔 등에서 함수를 직접 불러도 진입 즉시 막는다(PIN 해시는 서버로 동기화되므로
+   매니저가 바꾸면 매장 전체 기기의 PIN이 바뀐다). */
+function pinCanChange() { return S.role === 'owner' && !!S.owner; }
 function pinChangeModal() {
-  var isOwner = S.role === 'owner';
-  var targetOpts = isOwner
-    ? '<option value="owner">사장님 PIN</option><option value="manager">매니저 PIN</option>'
-    : '<option value="manager">매니저 PIN</option>';
+  if (!pinCanChange()) {
+    toast('PIN 변경은 사장님만 할 수 있습니다');
+    return false;
+  }
+  var targetOpts = '<option value="owner">사장님 PIN</option><option value="manager">매니저 PIN</option>';
   openModal(
     '<div class="lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>' +
     '<h2 id="modalTitle">PIN 변경</h2>' +
@@ -2174,12 +2181,18 @@ function pinChangeModal() {
     var lab = $('#pinOldLabel');
     if (!lab) return;
     var t = targetEl.value;
-    lab.textContent = t === 'owner' ? '현재 사장님 PIN' : (isOwner ? '현재 사장님 PIN (확인용)' : '현재 매니저 PIN');
+    lab.textContent = t === 'owner' ? '현재 사장님 PIN' : '현재 사장님 PIN (확인용)';
   }
   targetEl.addEventListener('change', syncOldLabel);
   syncOldLabel();
   $('[data-pinchg-form]').addEventListener('submit', function (e) {
     e.preventDefault();
+    var errBox = $('[data-err]');
+    /* 모달을 연 뒤 권한이 바뀐 경우(잠금·다른 기기 PIN 변경 등)까지 한 번 더 막는다 */
+    if (!pinCanChange()) {
+      if (errBox) errBox.textContent = 'PIN 변경은 사장님만 할 수 있습니다.';
+      return;
+    }
     var target = targetEl.value;
     var oldp = $('#pinOld').value, np = $('#pinNew').value, np2 = $('#pinNew2').value;
     var err = $('[data-err]');
@@ -2187,9 +2200,9 @@ function pinChangeModal() {
     if (np !== np2) { err.textContent = '새 PIN 확인이 일치하지 않습니다.'; return; }
     if (np === oldp) { err.textContent = '지금 쓰는 PIN과 다른 번호로 바꿔 주세요.'; return; }
     var meta = pinState();
-    var verifyHash = isOwner ? meta.owner.hash : meta.manager.hash;
-    if (pinHash(oldp) !== verifyHash) {
-      err.textContent = isOwner ? '현재 사장님 PIN이 맞지 않습니다.' : '현재 매니저 PIN이 맞지 않습니다.';
+    /* 어느 PIN을 바꾸든 ‘현재 사장님 PIN’으로 본인 확인을 받는다 */
+    if (pinHash(oldp) !== meta.owner.hash) {
+      err.textContent = '현재 사장님 PIN이 맞지 않습니다.';
       return;
     }
     var otherHash = target === 'owner' ? meta.manager.hash : meta.owner.hash;
@@ -3333,7 +3346,7 @@ function settingViewHtml() {
   var manager = S.role === 'manager';
   return ownerPageHead('⚙️ 매장 <em>설정</em>',
       (manager
-        ? '매니저 권한으로 여는 화면입니다. 공지·휴무표·체크리스트·발주 품목만 고칠 수 있습니다.'
+        ? '매니저 권한으로 여는 화면입니다. 공지·휴무표·체크리스트·발주 품목만 고칠 수 있습니다. PIN 변경·매장 코드·백업은 사장님만 할 수 있습니다.'
         : '매장 업무 화면에 보이는 공지·휴무표·체크리스트·발주 품목을 우리 매장에 맞게 고칩니다.') +
       ' 위 서브 탭에서 항목을 고르고, 고치는 즉시 저장되어 매장 업무 화면에 그대로 반영됩니다.',
       manager ? '매니저 전용' : '') +
@@ -4911,7 +4924,7 @@ function boot() {
 
 /* ---------- 검수용 훅 (관리자 데이터는 잠금 상태에서 꺼낼 수 없음) ---------- */
 window.__APP = {
-  version: '1.4.0',
+  version: '1.4.1',
   state: function () { return { mode: S.mode, tab: S.tab, ownerUnlocked: !!S.owner }; },
   role: function () { return S.role; },
   pinMeta: function () { var m = pinState(); return { ownerDef: !!m.owner.def, managerDef: !!m.manager.def }; },
