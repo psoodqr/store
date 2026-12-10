@@ -464,10 +464,13 @@ body.in-app.no-tabs main{padding-bottom:28px}
 .t-ing .trow{grid-template-columns:minmax(120px,1.35fr) minmax(96px,1fr) 66px 96px 46px 62px 84px}
 .cell.vendor{font-size:12.5px;color:var(--ink3);font-weight:600;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell input.memo-in{text-align:left}
-/* 메모: 한 줄로 시작해 내용이 길면 아래로 자동 확장 (autoSizeMemo) */
-.cell textarea.memo-in{display:block;width:100%;min-width:0;border:1px solid var(--in-line);background:var(--in);color:inherit;
-  font:inherit;font-size:13.5px;font-weight:700;line-height:1.35;padding:5px 8px;border-radius:8px;text-align:left;
+/* 메모: 비어 있으면 현재고 칸과 똑같은 아담한 네모(데스크톱 118px·모바일 68px, 같은 높이),
+   포커스하거나 값이 있으면 칸 전체 폭으로 넓어지고 줄이 넘치면 아래로 자동 확장 (autoSizeMemo) */
+.cell textarea.memo-in{display:block;flex:0 0 auto;width:118px;max-width:118px;min-width:0;height:28px;
+  border:1px solid var(--in-line);background:var(--in);color:inherit;
+  font:inherit;font-size:13.5px;font-weight:700;line-height:1.35;padding:4px 8px;border-radius:8px;text-align:left;
   resize:none;overflow:hidden;min-height:0;word-break:break-word}
+.cell textarea.memo-in:focus,.cell textarea.memo-in.has-val{flex:1 1 auto;width:100%;max-width:100%}
 .cell textarea.memo-in:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 2px rgba(140,107,79,.16)}
 .t-menu .trow{grid-template-columns:minmax(84px,1fr) 72px 64px 56px 68px 54px 70px 68px 68px 74px}
 .t-scen .trow{grid-template-columns:1fr 1.15fr 1.15fr 1fr 60px}
@@ -583,16 +586,21 @@ body.in-app.no-tabs main{padding-bottom:28px}
   .cell.vendor{display:none}
 }
 
-/* 재고조사 모바일: 라벨-값 한 줄로 압축 */
+/* 재고조사 모바일: 품목명은 첫 줄, 현재고·메모는 둘째 줄에 나란히 (라벨 글자 바로 옆 68px 네모) */
 @media(max-width:880px){
-  .t-stock .trow{grid-template-columns:1fr!important;gap:6px;padding:10px 12px}
-  .t-stock .cell.num,.t-stock .cell.span2{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}
-  .t-stock .cell.num{justify-content:flex-start}
-  .t-stock .cell.span2{align-items:flex-start}
-  .t-stock .cell.num::before,.t-stock .cell.span2::before{flex:none;min-width:74px;font-size:12.5px;font-weight:800;color:var(--ink3);letter-spacing:.02em;white-space:nowrap;line-height:1.3}
+  .t-stock .trow{grid-template-columns:max-content minmax(0,1fr)!important;gap:6px 10px;padding:10px 12px}
+  .t-stock .cell.name{grid-column:1/-1}
+  .t-stock .cell.num{grid-column:1;flex-direction:row;align-items:center;gap:8px;justify-content:flex-start}
+  .t-stock .cell.span2{grid-column:2;flex-direction:row;align-items:flex-start;gap:8px;min-width:0}
+  .t-stock .cell.num::before,.t-stock .cell.span2::before{flex:none;min-width:0;font-size:12.5px;font-weight:800;color:var(--ink3);letter-spacing:.02em;white-space:nowrap;line-height:1.3}
   .t-stock .cell.span2::before{padding-top:6px}
-  .t-stock .cell.num input[type=number]{max-width:88px;margin-left:0;font-size:14px;padding:5px 8px;line-height:1.35;height:31px}
-  .t-stock .cell.span2 input,.t-stock .cell.span2 textarea{flex:1;min-width:0;font-size:13.5px;padding:5px 8px}
+  .t-stock .cell.num input[type=number]{width:68px;max-width:68px;flex:0 0 68px;margin-left:0;font-size:14px;padding:5px 8px;line-height:1.35;height:31px}
+  .t-stock .cell.span2 input{flex:1;min-width:0;font-size:13.5px;padding:5px 8px}
+  /* 빈 메모칸 = 현재고 칸과 같은 68px 네모, 포커스·입력 시 전체 폭 + 아래로 자동 확장 */
+  .t-stock .cell.span2 textarea.memo-in{flex:0 0 68px;width:68px;max-width:68px;min-width:68px;height:31px;font-size:13.5px;padding:5px 8px}
+  .t-stock .cell.span2 textarea.memo-in:focus,.t-stock .cell.span2 textarea.memo-in.has-val{flex:1 1 auto;width:100%;max-width:100%;min-width:0;height:auto}
+  /* 글이 한 줄에 다 들어가지 않으면 메모 칸이 다음 줄로 내려가 전체 폭을 쓴다 */
+  .t-stock .cell.span2.memo-wide{grid-column:1/-1;margin-top:2px}
 }
 
 .unitline{display:none}
@@ -1209,10 +1217,47 @@ function saveItems() { LS.set('sc.items', S.items); cloudTouch('items', S.items)
    공지·휴무·작업·품목·meta 만 실시간 동기화한다. */
 function saveOrder() { LS.set('sc.order', S.order); }
 function saveStock() { LS.set('sc.stock', S.stock); }
-/* 메모칸: 짧으면 1줄, 내용이 넘치면 아래로 자동 확장 */
+/* 메모칸: 비어 있으면 현재고 칸과 같은 아담한 폭·한 줄(.has-val 없음),
+   값이 있거나 포커스되면 칸 전체 폭으로 넓히고 내용이 넘치면 아래로 자동 확장.
+   모바일에서는 글이 한 줄에 다 들어가지 않으면 메모 칸이 다음 줄로 내려가 전체 폭을 쓴다(.memo-wide). */
+var memoMeasureCtx = null;
+function memoFitsInline(el) {
+  var v = String(el.value == null ? '' : el.value);
+  if (!v) return true;
+  var cell = el.closest('.cell.span2'), row = el.closest('.trow');
+  if (!cell || !row) return true;
+  var numCell = row.querySelector('.cell.num');
+  if (!numCell) return true;
+  var rcs = getComputedStyle(row);
+  var rowContent = row.clientWidth - parseFloat(rcs.paddingLeft) - parseFloat(rcs.paddingRight);
+  var gapX = parseFloat(rcs.columnGap) || 0;
+  var narrowCell = rowContent - numCell.getBoundingClientRect().width - gapX; /* 한 줄에 남는 메모 칸 폭 */
+  var cs = getComputedStyle(el);
+  var ccs = getComputedStyle(cell);
+  var labelW = parseFloat(getComputedStyle(cell, '::before').width) || 0;
+  var cellGap = parseFloat(ccs.columnGap) || 0;
+  var avail = narrowCell - labelW - cellGap
+    - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+    - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+  if (!memoMeasureCtx) {
+    var cv = document.createElement('canvas');
+    memoMeasureCtx = cv.getContext('2d');
+  }
+  memoMeasureCtx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+  return memoMeasureCtx.measureText(v).width <= avail + 0.5;
+}
 function autoSizeMemo(el) {
   if (!el) return;
+  var v = String(el.value == null ? '' : el.value);
+  var has = v.trim().length > 0;
+  el.classList.toggle('has-val', has);
+  var cell = el.closest('.cell.span2');
+  if (cell) {
+    /* 데스크톱은 메모 열이 넓어서 한 줄 유지, 모바일만 한 줄에 안 들어가면 다음 줄 전체 폭 */
+    cell.classList.toggle('memo-wide', has && window.innerWidth <= 880 && !memoFitsInline(el));
+  }
   el.style.height = 'auto';
+  if (!has) { el.style.height = ''; return; }  /* 빈 칸은 CSS 기본 높이(=현재고 칸 높이) */
   el.style.height = (el.scrollHeight + 2) + 'px';
 }
 function autosizeMemos() {
@@ -1644,7 +1689,9 @@ function orderViewHtml() {
     '<p class="lead">이번에 주문할 품목의 수량만 적고, 아래 버튼으로 발주문을 복사해 카톡에 붙여 넣으세요. 계산은 하지 않습니다.</p>' +
     '</div>' +
     '<div class="card">' +
-      '<div class="card-h"><h2>품목별 발주 수량</h2><span class="spacer"></span><span class="sub">구매단위 기준</span></div>' +
+      '<div class="card-h"><h2>품목별 발주 수량</h2><span class="spacer"></span>' +
+        '<button type="button" class="btn sm ghost" data-act="order-clear">수량 비우기</button>' +
+        '<span class="sub">구매단위 기준</span></div>' +
       findBarHtml('order', f, '품목명 검색') +
       catPillsHtml('order', f.cat) +
       '<div class="olist">' + rows + '</div>' +
@@ -4685,6 +4732,15 @@ function boot() {
       autoSizeMemo(t);
       t.blur();
     }
+  });
+  /* 메모칸: 포커스로 폭이 넓어지거나 포커스가 풀릴 때 높이를 그 폭에 맞춰 다시 잰다 */
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('memo-in')) autoSizeMemo(t);
+  });
+  document.addEventListener('focusout', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('memo-in')) autoSizeMemo(t);
   });
   window.addEventListener('resize', autosizeMemos);
   cloudBoot();      // 매장 코드 인증(또는 자동 접속) → 성공하면 첫 화면을 그린다
