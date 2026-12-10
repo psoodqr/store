@@ -1151,6 +1151,23 @@ function normalizeTaskList(list) {
   return list;
 }
 
+/* ---------- 매장 이름(사장님 전용) ----------
+   서버 매장 레코드(name)는 총괄 관리자가 발급할 때 정해지므로 앱에서 고칠 수 없다.
+   그래서 사장님이 정한 이름은 store_data 의 'meta' 섹션에 담아 두고,
+   화면(상단 브랜드)과 카톡 발주문은 '설정한 이름 → 서버 기본 이름 → 내 매장' 순서로 쓴다. */
+var STORE_NAME_MAX = 20;
+function normalizeStoreName(v) {
+  return String(v == null ? '' : v).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, STORE_NAME_MAX);
+}
+function normalizeMeta(m) {
+  var out = {};
+  if (m && typeof m === 'object' && !Array.isArray(m)) {
+    Object.keys(m).forEach(function (k) { out[k] = m[k]; });
+  }
+  out.storeName = normalizeStoreName(out.storeName);
+  return out;
+}
+
 /* ---------- 전역 상태 ---------- */
 var S = {
   mode: 'staff',       // 'staff'(매장 업무 메인) | 'owner'(관리자 전용, PIN 해제 후)
@@ -1166,6 +1183,7 @@ var S = {
   taskList: normalizeTaskList(LS.get('sc.tasklist', null) || clone(TASK_SEED)),
   tasks: LS.get('sc.tasks', null) || { date: todayKey(), done: {} },
   healthAlert: (function () { var v = LS.get('sc.health.alert', null); return v === null ? HEALTH_ALERT_SEED : !!v; })(),
+  meta: normalizeMeta(LS.get('sc.meta', null)),   // 사장님이 정한 매장 이름 등 매장 부가 정보(서버 'meta' 섹션)
   /* 화면 안에서만 쓰는 선택 상태 (저장하지 않음) */
   setSub: 'notice',    // 매장 설정 서브 탭: notice | holiday | task | item
   taskSub: 'all',      // 작업 체크 서브 탭: 'all' 또는 파트 인덱스 문자열
@@ -1175,12 +1193,15 @@ var S = {
 };
 /* 저장 + (인증된 경우) 서버로 그 항목만 전송 — 섹션 단위라 기기끼리 덮어쓰기 충돌이 적다. */
 function saveItems() { LS.set('sc.items', S.items); cloudTouch('items', S.items); }
-function saveOrder() { LS.set('sc.order', S.order); cloudTouch('order', S.order); }
-function saveStock() { LS.set('sc.stock', S.stock); cloudTouch('stock', S.stock); }
+/* 발주·재고는 그 기기에서만 쓰는 작업값이라 서버로 보내지 않는다(다른 기기와 공유하지 않음).
+   공지·휴무·작업·품목·meta 만 실시간 동기화한다. */
+function saveOrder() { LS.set('sc.order', S.order); }
+function saveStock() { LS.set('sc.stock', S.stock); }
 function saveTasks() { LS.set('sc.tasks', S.tasks); cloudTouch('tasks', S.tasks); }
 function saveNotices() { LS.set('sc.notices', S.notices); cloudTouch('notices', S.notices); }
 function saveHoliday() { LS.set('sc.holiday', S.holiday); cloudTouch('holiday', S.holiday); }
 function saveTaskList() { LS.set('sc.tasklist', S.taskList); cloudTouch('tasklist', S.taskList); }
+function saveMeta() { LS.set('sc.meta', S.meta); cloudTouch('meta', S.meta); }
 
 /* ---------- 탭 정의 ---------- */
 var TAB_DEF = {
@@ -1587,7 +1608,7 @@ function orderViewHtml() {
   var rows = S.items.map(function (it) {
     var q = orderQty(it.code);
     return '<div class="orow' + (q > 0 ? ' on' : '') + (filterMatches('order', it) ? '' : ' fhide') + '" data-code="' + esc(it.code) + '">' +
-      '<div class="o-name"><b>' + esc(it.name) + '</b><span class="code">' + esc(it.code) + ' · ' + esc(it.buyUnit) + ' · ' + esc(itemCat(it)) + '</span></div>' +
+      '<div class="o-name"><b>' + esc(it.name) + '</b><span class="code">' + esc(it.buyUnit) + ' · ' + esc(itemCat(it)) + '</span></div>' +
       '<div class="step">' +
         '<button type="button" class="sbtn" data-act="oq-dec" data-code="' + esc(it.code) + '" aria-label="' + esc(it.name) + ' 수량 줄이기">−</button>' +
         '<input type="number" min="0" step="1" inputmode="numeric" data-oq="' + esc(it.code) + '" value="' + q + '" aria-label="' + esc(it.name) + ' 발주 수량">' +
@@ -1607,7 +1628,7 @@ function orderViewHtml() {
       '<div class="olist">' + rows + '</div>' +
       '<div class="fempty" data-out="order-empty"' + (S.items.some(function (it) { return filterMatches('order', it); }) ? ' hidden' : '') + '>조건에 맞는 품목이 없습니다. 검색어를 지우거나 카테고리를 ‘전체’로 바꾸세요.</div>' +
       '<div class="toolbar-actions" style="margin-top:12px"><button type="button" class="btn sm ghost" data-act="order-clear">수량 비우기</button></div>' +
-      '<p class="note">+ / − 또는 숫자를 직접 넣으세요. 수량은 이 브라우저에 자동 저장됩니다. <b>검색·카테고리를 걸어도 입력한 수량은 그대로 남고, 카톡 발주문에는 담은 품목이 빠짐없이 들어갑니다.</b></p>' +
+      '<p class="note">+ / − 또는 숫자를 직접 넣으세요. 수량은 <b>이 기기에만 자동 저장</b>되고 다른 기기와 공유되지 않습니다. <b>검색·카테고리를 걸어도 입력한 수량은 그대로 남고, 카톡 발주문에는 담은 품목이 빠짐없이 들어갑니다.</b></p>' +
     '</div>' +
     '<div class="actionbar">' +
       '<span class="ab-n">담은 품목 <b>' + k.items + '</b></span>' +
@@ -1616,13 +1637,13 @@ function orderViewHtml() {
     '</div>';
 }
 function orderText() {
-  var lines = ['[발주 요청] 샘플 카페 · ' + mmdd()];
+  var lines = ['[발주 요청] ' + (CLOUD.storeName || '샘플 카페') + ' · ' + mmdd()];
   S.items.forEach(function (it) {
     var q = orderQty(it.code);
     if (q > 0) lines.push('· ' + it.name + ' ' + it.buyUnit + ' × ' + q);
   });
   var k = orderCount();
-  if (!k.items) return '[발주 요청] 샘플 카페 · ' + mmdd() + '\n(아직 담은 품목이 없습니다)';
+  if (!k.items) return '[발주 요청] ' + (CLOUD.storeName || '샘플 카페') + ' · ' + mmdd() + '\n(아직 담은 품목이 없습니다)';
   lines.push('— 총 ' + k.items + '품목');
   return lines.join('\n');
 }
@@ -1679,7 +1700,7 @@ function stockViewHtml() {
   var rows = S.items.map(function (it) {
     var r = stockRow(it.code);
     return '<div class="trow' + (filterMatches('stock', it) ? '' : ' fhide') + '" data-row="' + esc(it.code) + '" role="row">' +
-      '<div class="cell name" role="cell"><b>' + esc(it.name) + '</b><span class="code">' + esc(it.code) + ' · ' + esc(it.useUnit) + ' · ' + esc(itemCat(it)) + '</span></div>' +
+      '<div class="cell name" role="cell"><b>' + esc(it.name) + '</b><span class="code">' + esc(it.useUnit) + ' · ' + esc(itemCat(it)) + '</span></div>' +
       '<div class="cell num" data-label="현재고 (' + esc(it.useUnit) + ')" role="cell"><input type="number" min="0" step="any" inputmode="decimal" data-stock="qty" value="' + (r.qty === '' || r.qty == null ? '' : r.qty) + '" aria-label="' + esc(it.name) + ' 현재고"></div>' +
       '<div class="cell span2" data-label="메모" role="cell"><input type="text" class="memo-in" maxlength="40" data-stock="memo" value="' + esc(r.memo || '') + '" aria-label="' + esc(it.name) + ' 메모"></div>' +
     '</div>';
@@ -1705,7 +1726,7 @@ function stockViewHtml() {
       catPillsHtml('stock', f.cat) +
       '<div class="tbl t-stock" role="table" aria-label="재고조사 기록">' + head + rows + '</div>' +
       '<div class="fempty" data-out="stock-empty"' + (S.items.some(function (it) { return filterMatches('stock', it); }) ? ' hidden' : '') + '>조건에 맞는 품목이 없습니다. 검색어를 지우거나 카테고리를 ‘전체’로 바꾸세요.</div>' +
-      '<p class="note">현재고는 <b>단위(g·ml·개)</b>와 같은 단위로 적으세요. 내보낸 CSV는 엑셀·구글 시트에서 바로 열리고, 열은 <b>날짜, 품목명, 단위, 현재고, 메모</b> 순서입니다. <b>검색·카테고리를 걸어도 입력한 값은 그대로 남고, CSV에는 전체 품목이 빠짐없이 들어갑니다.</b></p>' +
+      '<p class="note">현재고는 <b>단위(g·ml·개)</b>와 같은 단위로 적으세요. 입력한 값은 <b>이 기기에만 자동 저장</b>되고 다른 기기와 공유되지 않습니다. 내보낸 CSV는 엑셀·구글 시트에서 바로 열리고, 열은 <b>날짜, 품목명, 단위, 현재고, 메모</b> 순서입니다. <b>검색·카테고리를 걸어도 입력한 값은 그대로 남고, CSV에는 전체 품목이 빠짐없이 들어갑니다.</b></p>' +
     '</div>';
 }
 
@@ -2162,8 +2183,7 @@ function costViewHtml() {
   }).join('');
   var ing = o.items.map(function (it) {
     return '<div class="trow" data-ing="' + it.code + '" role="row">' +
-      '<div class="cell name" role="cell"><b>' + esc(it.name) + '</b><span class="code">' + esc(it.code) +
-        '</span><span class="unitline">' + esc(it.buyUnit) + ' → ' + esc(it.useUnit) + '</span>' +
+      '<div class="cell name" role="cell"><b>' + esc(it.name) + '</b><span class="unitline">' + esc(it.buyUnit) + ' → ' + esc(it.useUnit) + '</span>' +
         (unitWarn(it) ? '<span class="unit-warn">⚠ ' + esc(unitWarn(it)) + '</span>' : '') + '</div>' +
       '<div class="cell vendor" data-label="구매처" role="cell">' + esc(it.vendor || '-') + '</div>' +
       '<div class="cell num ng-buy" data-label="구매단위" role="cell">' + esc(it.buyUnit) + '</div>' +
@@ -2902,8 +2922,7 @@ function itemSetHtml() {
     return '<div class="trow" data-set-item="' + esc(it.code) + '" role="row">' +
       '<div class="cell name" role="cell">' +
         '<input type="text" maxlength="20" data-cf="item" data-code="' + esc(it.code) + '" data-key="name" ' +
-          'value="' + esc(it.name) + '" aria-label="' + esc(it.name) + ' 품목명">' +
-        '<span class="code">' + esc(it.code) + '</span></div>' +
+          'value="' + esc(it.name) + '" aria-label="' + esc(it.name) + ' 품목명"></div>' +
       '<div class="cell cat" data-label="카테고리" role="cell">' + itemCatSelect(it) + '</div>' +
       '<div class="cell unit" data-label="구매단위" role="cell">' +
         '<input type="text" maxlength="10" data-cf="item" data-code="' + esc(it.code) + '" data-key="buyUnit" ' +
@@ -2951,6 +2970,48 @@ function autosizeNotices() {
   });
 }
 
+/* ---------- 매장 이름 (사장님 전용) ----------
+   매니저 화면에는 카드 자체를 그리지 않는다(S.role === 'owner' 만).
+   비워 저장하면 서버에 등록된 기본 매장명으로 돌아간다. */
+function metaStoreName() { return normalizeStoreName(S.meta && S.meta.storeName); }
+function serverStoreName() { return normalizeStoreName(CLOUD && CLOUD.serverName); }
+function effectiveStoreName() { return metaStoreName() || serverStoreName() || '내 매장'; }
+function syncBrandName() {
+  CLOUD.storeName = effectiveStoreName();
+  var bn = $('#brandName');
+  if (!bn) return;
+  var sm = $('small', bn);
+  var smTxt = sm ? sm.textContent : '매장 통합 관리 시트';
+  bn.innerHTML = esc(CLOUD.storeName) + '<small>' + esc(smTxt) + '</small>';
+}
+function storeNameCardHtml() {
+  if (S.role !== 'owner') return '';
+  var cur = metaStoreName();
+  var base = serverStoreName() || '내 매장';
+  return '<div class="card" data-card="store-name"><div class="card-h"><h2>🏷️ 매장 이름</h2><span class="spacer"></span><span class="sub">사장님 전용</span></div>' +
+    '<form data-store-name novalidate>' +
+      '<div class="field"><label for="storeNameIn">매장 이름</label>' +
+        '<input id="storeNameIn" class="txt-in" type="text" maxlength="' + STORE_NAME_MAX + '" autocomplete="off" ' +
+          'value="' + esc(cur) + '" placeholder="' + esc(base) + '" aria-describedby="storeNameHint"></div>' +
+      '<div class="toolbar-actions" style="margin-top:10px">' +
+        '<button type="button" class="btn primary" data-act="store-name-save">저장</button>' +
+      '</div>' +
+    '</form>' +
+    '<p class="note" id="storeNameHint">저장하면 <b>왼쪽 위 매장 이름</b>과 <b>카톡 발주문</b> 머리말에 바로 붙고, 다른 기기에는 <b>4초 안에</b> 따라갑니다. 비워 두고 저장하면 서버에 등록된 기본 이름(<b>' + esc(base) + '</b>)으로 돌아갑니다. 매니저 화면에는 나오지 않습니다.</p></div>';
+}
+function saveStoreName() {
+  if (S.role !== 'owner') return;      // 사장님 전용 기능(매니저·직원 화면에서는 저장하지 않는다)
+  var inp = $('#storeNameIn');
+  var next = normalizeStoreName(inp ? inp.value : (S.meta && S.meta.storeName));
+  S.meta = normalizeMeta(S.meta);
+  S.meta.storeName = next;
+  saveMeta();
+  syncBrandName();
+  render();
+  toast(next ? '매장 이름을 저장했습니다 · ' + next
+    : '매장 이름을 기본값으로 되돌렸습니다 · ' + (serverStoreName() || '내 매장'));
+}
+
 /* ---------- 전체 백업 · 복원 (사장님 전용) ----------
    공지·휴무표·작업·발주·재고 + 원가·BEP·급여·보건증까지 한 파일로 내려받는다.
    매장 코드·PIN 해시·세션 토큰처럼 인증에 쓰는 값은 파일에 넣지 않는다. */
@@ -2960,6 +3021,7 @@ var BACKUP_OWNER_KEYS = ['rates', 'settings', 'staff', 'items', 'menus', 'recipe
 
 function buildBackup() {
   var data = {
+    meta: clone(S.meta),
     notices: clone(S.notices),
     holiday: clone(S.holiday),
     tasklist: clone(S.taskList),
@@ -3024,6 +3086,9 @@ function validateBackup(obj) {
   if (d.owner !== undefined && d.owner !== null && (typeof d.owner !== 'object' || Array.isArray(d.owner))) {
     return { ok: false, msg: '사장님 데이터가 올바르지 않습니다.' };
   }
+  if (d.meta !== undefined) {
+    if (!d.meta || typeof d.meta !== 'object' || Array.isArray(d.meta)) return { ok: false, msg: '매장 이름 데이터가 올바르지 않습니다.' };
+  }
   return { ok: true, data: d };
 }
 function restoreFromFile(input) {
@@ -3048,6 +3113,7 @@ function restoreFromFile(input) {
   reader.readAsText(f);
 }
 function applyBackupData(d) {
+  if (d.meta !== undefined) { S.meta = normalizeMeta(clone(d.meta)); saveMeta(); syncBrandName(); }
   if (Array.isArray(d.notices)) { S.notices = clone(d.notices); saveNotices(); }
   if (d.holiday) { S.holiday = normalizeHoliday(clone(d.holiday)); saveHoliday(); }
   if (Array.isArray(d.tasklist)) { S.taskList = normalizeTaskList(clone(d.tasklist)); saveTaskList(); }
@@ -3081,7 +3147,7 @@ function settingViewHtml() {
       ' 위 서브 탭에서 항목을 고르고, 고치는 즉시 저장되어 매장 업무 화면에 그대로 반영됩니다.',
       manager ? '매니저 전용' : '') +
     settingSubHtml() + body +
-    (manager ? '' : backupCardHtml());
+    (manager ? '' : storeNameCardHtml() + backupCardHtml());
 }
 
 /* ---------- 새 카테고리 입력 모달 ---------- */
@@ -3259,7 +3325,7 @@ function nextItemCode() {
 /* ---------- 상태 ---------- */
 var CLOUD = {
   mode: (SUPABASE_URL && SUPABASE_ANON_KEY) ? 'remote' : 'demo',
-  code: null, storeId: null, storeName: '', expiresAt: null, maxDevices: 0,
+  code: null, storeId: null, storeName: '', serverName: '', expiresAt: null, maxDevices: 0,
   deviceId: '', version: 0, seeded: true,
   signedIn: false, busy: false, online: true,
   lastSync: 0, lastToast: 0, pending: {}, pushTimer: null, pushBusy: false,
@@ -3321,6 +3387,13 @@ function daysTo(iso) {
   var b = new Date(d.getTime()); b.setHours(0, 0, 0, 0);
   return Math.round((b - a) / 86400000);
 }
+/* 1회 결제 '평생 사용' — 만료일이 2090년 이후면 날짜·D-day 대신 '평생 사용'으로 보여 준다. */
+var LIFE_YEAR = 2090;
+function isLifetimeIso(iso) {
+  var d = new Date(iso);
+  return !isNaN(d.getTime()) && d.getFullYear() >= LIFE_YEAR;
+}
+function expiryLabel(iso) { return isLifetimeIso(iso) ? '평생 사용' : fmtDay(iso); }
 function normalizeCode(s) { return String(s == null ? '' : s).trim().toUpperCase().replace(/\s+/g, ''); }
 function codeOk(s) { return /^[A-Z0-9][A-Z0-9-]{3,23}$/.test(String(s || '')); }
 function newCode() { return 'ST-' + toHex(randBytes(2)).toUpperCase() + '-' + toHex(randBytes(2)).toUpperCase(); }
@@ -3550,8 +3623,8 @@ function applyStoreData(d) {
   if (d.holiday) { S.holiday = normalizeHoliday(clone(d.holiday)); LS.set('sc.holiday', S.holiday); }
   if (Array.isArray(d.tasklist)) { S.taskList = normalizeTaskList(clone(d.tasklist)); LS.set('sc.tasklist', S.taskList); }
   if (Array.isArray(d.items)) { S.items = normalizeItems(clone(d.items)); LS.set('sc.items', S.items); }
-  if (d.order) { S.order = d.order; LS.set('sc.order', S.order); }
-  if (d.stock) { S.stock = d.stock; LS.set('sc.stock', S.stock); }
+  /* order · stock 은 받지 않는다: 원격 값이 이 기기의 발주 수량·재고 기록을 덮지 않도록 로컬 유지 */
+  if (d.meta !== undefined) { S.meta = normalizeMeta(d.meta); LS.set('sc.meta', S.meta); }
   if (d.tasks) { S.tasks = d.tasks; LS.set('sc.tasks', S.tasks); }
   if (typeof d.alert === 'boolean') { S.healthAlert = d.alert; LS.set('sc.health.alert', d.alert); }  if (d.pin) {
     var before = LS.get('sc.pin', null);
@@ -3570,8 +3643,8 @@ function applyStoreData(d) {
 
 function currentSnapshot() {
   return {
-    notices: S.notices, holiday: S.holiday, tasklist: S.taskList, items: S.items,
-    order: S.order, stock: S.stock, tasks: S.tasks, alert: S.healthAlert,
+    meta: S.meta, notices: S.notices, holiday: S.holiday, tasklist: S.taskList, items: S.items,
+    tasks: S.tasks, alert: S.healthAlert,
     pin: pinState(), secret: OWNER_BLOB
   };
 }
@@ -3589,6 +3662,7 @@ function seedStore() {
 /* ---------- 저장 큐 (섹션 단위, 0.5초 모아 보내기) ---------- */
 function cloudTouch(section, value) {
   if (!CLOUD.signedIn) return;
+  if (section === 'order' || section === 'stock') return;   // 발주·재고는 로컬 전용(서버 전송 제외)
   CLOUD.pending[section] = value;
   if (!CLOUD.pushTimer) {
     CLOUD.pushTimer = setTimeout(function () { CLOUD.pushTimer = null; flushPending(); }, 350);
@@ -3673,10 +3747,11 @@ function pollTick() {
     if (res.store) {
       CLOUD.expiresAt = res.store.expires_at || CLOUD.expiresAt;
       if (res.store.max_devices) CLOUD.maxDevices = res.store.max_devices;
-      if (res.store.name) CLOUD.storeName = res.store.name;
+      if (res.store.name) CLOUD.serverName = res.store.name;   // 서버 기본 이름은 기본값으로만 보관(사장님이 정한 이름을 덮지 않는다)
     }
     if (res.changed && res.data) applyRemote(res.data, res.version);
     else if (res.version) CLOUD.version = Math.max(CLOUD.version, res.version);
+    syncBrandName();
     CLOUD.lastSync = Date.now();
     updateSyncUi();
     flushPending();
@@ -3729,7 +3804,7 @@ function updateSyncUi() {
   }
   var bar = $('#subBar');
   if (bar) {
-    var dl = daysTo(CLOUD.expiresAt);
+    var dl = isLifetimeIso(CLOUD.expiresAt) ? null : daysTo(CLOUD.expiresAt);   // 평생 사용이면 만료 안내를 띄우지 않는다
     if (CLOUD.signedIn && dl !== null && dl <= 7) {
       bar.hidden = false;
       bar.innerHTML = '<span class="subbar-in">' +
@@ -3840,10 +3915,20 @@ function gateSubmit() {
   });
 }
 
+/* 발주·재고는 서버에 올리지 않는 이 기기 전용 값이다.
+   매장 코드로 들어올 때 LS 칸(store_id)이 정해지므로, 그 시점에 이 기기의 저장값을 다시 읽어 화면에 올린다. */
+function loadLocalOnly() {
+  var o = LS.get('sc.order', null);
+  S.order = (o && typeof o === 'object' && !Array.isArray(o) && o.rows && typeof o.rows === 'object') ? o : { rows: {} };
+  var k = LS.get('sc.stock', null);
+  S.stock = (k && typeof k === 'object' && !Array.isArray(k) && k.rows && typeof k.rows === 'object') ? k : { date: todayKey(), rows: {} };
+}
+
 function signIn(res, code) {
   CLOUD.code = (res.store && res.store.code) || code;
   CLOUD.storeId = (res.store && res.store.id) || 'store';
-  CLOUD.storeName = (res.store && res.store.name) || '내 매장';
+  CLOUD.serverName = normalizeStoreName(res.store && res.store.name);
+  S.meta = normalizeMeta(null);        // 매장을 새로 열면 앞 매장의 이름이 남지 않도록 서버 값으로 다시 채운다
   CLOUD.expiresAt = res.store ? res.store.expires_at : null;
   CLOUD.maxDevices = (res.store && res.store.max_devices) || 0;
   CLOUD.version = res.version || 0;
@@ -3853,6 +3938,7 @@ function signIn(res, code) {
   CLOUD.lastSync = Date.now();
   CLOUD.pending = {};
   LS_NS = CLOUD.storeId;
+  loadLocalOnly();          // 발주·재고는 이 기기 저장값(store_id 칸)을 그대로 올린다
   applyStoreData(res.data);
   saveSession();
   hideGate();
@@ -3860,8 +3946,7 @@ function signIn(res, code) {
   S.mode = 'staff'; S.role = 'staff'; S.tab = 'notice';
   render();
   window.scrollTo(0, 0);
-  var bn = $('#brandName');
-  if (bn) bn.innerHTML = esc(CLOUD.storeName) + '<small>매장 통합 관리 시트</small>';
+  syncBrandName();
   if (!CLOUD.seeded) seedStore();
   var pin = pinState();
   if (!res.data || !res.data.pin) cloudTouch('pin', pin);
@@ -3985,14 +4070,17 @@ function onGateClick(e) {
 /* ---------- 매장 코드 모달 (사장님 전용) ---------- */
 function storeCodeModal() {
   if (S.role !== 'owner' || !S.owner) return;
-  var dl = daysTo(CLOUD.expiresAt);
+  var life = isLifetimeIso(CLOUD.expiresAt);
+  var dl = life ? null : daysTo(CLOUD.expiresAt);
+  var subTxt = life ? '평생 사용 · '
+    : (dl === null ? '' : (dl >= 0 ? '구독 D-' + dl : '구독 만료') + ' · ');
   openModal(
     '<div class="lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>' +
     '<h2 id="modalTitle">매장 코드</h2>' +
     '<p>이 코드를 아는 기기는 우리 매장 데이터를 함께 씁니다. 직원에게는 코드만 알려 주세요.</p>' +
     '<div class="code-box"><b id="codeNow">' + esc(CLOUD.code || '—') + '</b>' +
       '<button type="button" class="btn sm ghost" data-act="code-copy">복사</button></div>' +
-    '<div class="code-meta">' + (dl === null ? '' : (dl >= 0 ? '구독 D-' + dl : '구독 만료') + ' · ') +
+    '<div class="code-meta">' + subTxt +
       (CLOUD.mode === 'trial' ? '체험 모드 · 저장 안 됨'
         : '동시 접속 ' + (CLOUD.maxDevices || '—') + '대 · ' + (CLOUD.mode === 'demo' ? '로컬 데모' : '서버 공유')) + '</div>' +
     '<form data-code-form novalidate>' +
@@ -4094,6 +4182,7 @@ function resetToSample() {
   S.taskList = normalizeTaskList(clone(TASK_SEED));
   S.tasks = { date: todayKey(), done: {} };
   S.healthAlert = HEALTH_ALERT_SEED;
+  S.meta = normalizeMeta(null);
   S.owner = null; S.pin = null; S.mode = 'staff'; S.role = 'staff'; S.tab = 'notice';
   S.setSub = 'notice'; S.taskSub = 'all'; S.confirmPart = -1;
   S.orderFilter = { q: '', cat: 'all' };
@@ -4130,7 +4219,7 @@ function exitTrial() {
   trialFlagSet(false);
   document.body.classList.remove('trial-on');
   CLOUD.mode = (SUPABASE_URL && SUPABASE_ANON_KEY) ? 'remote' : 'demo';
-  CLOUD.code = null; CLOUD.storeId = null; CLOUD.storeName = '';
+  CLOUD.code = null; CLOUD.storeId = null; CLOUD.storeName = ''; CLOUD.serverName = '';
   CLOUD.expiresAt = null; CLOUD.maxDevices = 0; CLOUD.version = 0; CLOUD.seeded = true;
   CLOUD.pending = {};
   resetToSample();
@@ -4152,7 +4241,7 @@ function syncInfoModal() {
       ' · 마지막 확인 ' + (CLOUD.lastSync ? fmtClock(CLOUD.lastSync) : '—') + '<br>' +
       '데이터 버전 ' + CLOUD.version +
       ' · 보내지 못한 변경 ' + Object.keys(CLOUD.pending).length + '건<br>' +
-      '구독 만료일 ' + (CLOUD.expiresAt ? fmtDay(CLOUD.expiresAt) : '—') +
+      '구독 ' + (CLOUD.expiresAt ? (isLifetimeIso(CLOUD.expiresAt) ? '평생 사용' : '만료일 ' + fmtDay(CLOUD.expiresAt)) : '—') +
       (CLOUD.mode === 'trial' ? ' · 체험 모드' : ' · 동시 접속 ' + (CLOUD.maxDevices || '—') + '대') +
     '</div>' +
     '<div class="modal-actions"><button type="button" class="btn primary" data-act="modal-close">확인</button></div>',
@@ -4166,7 +4255,8 @@ window.__CLOUD = {
     return {
       mode: CLOUD.mode, code: CLOUD.code, storeId: CLOUD.storeId, signedIn: CLOUD.signedIn,
       online: CLOUD.online, version: CLOUD.version, pending: Object.keys(CLOUD.pending),
-      expires: CLOUD.expiresAt, maxDevices: CLOUD.maxDevices, seeded: CLOUD.seeded
+      expires: CLOUD.expiresAt, maxDevices: CLOUD.maxDevices, seeded: CLOUD.seeded,
+      storeName: CLOUD.storeName, serverName: CLOUD.serverName
     };
   },
   setDevice: function (id) { CLOUD.deviceId = id; },
@@ -4317,6 +4407,7 @@ function onClick(e) {
     case 'lock': lockOwner(); break;
     case 'change-pin': pinChangeModal(); break;
     case 'backup-save': downloadBackup(); break;
+    case 'store-name-save': saveStoreName(); break;
     case 'modal-close': closeModal(); break;
     case 'task-reset':
       S.tasks = { date: todayKey(), done: {} };
@@ -4539,10 +4630,18 @@ function onClick(e) {
   }
 }
 
+function onMainSubmit(e) {
+  var f = e.target && e.target.closest ? e.target.closest('[data-store-name]') : null;
+  if (!f) return;
+  e.preventDefault();
+  saveStoreName();
+}
+
 function boot() {
   document.addEventListener('click', onClick);
   $('#main').addEventListener('input', onMainInput);
   $('#main').addEventListener('change', onMainChange);
+  $('#main').addEventListener('submit', onMainSubmit);
   cloudBoot();      // 매장 코드 인증(또는 자동 접속) → 성공하면 첫 화면을 그린다
 }
 
@@ -4563,6 +4662,9 @@ window.__APP = {
   taskList: function () { return clone(S.taskList); },
   order: function () { return clone(S.order); },
   orderText: function () { return orderText(); },
+  storeName: function () { return { meta: metaStoreName(), server: serverStoreName(), effective: effectiveStoreName(), brand: ($('#brandName') ? $('#brandName').textContent : '') }; },
+  backup: function () { return buildBackup(); },
+  applyBackup: function (d) { applyBackupData(clone(d)); },
   stock: function () { return clone(S.stock); },
   stockCsv: function () { return stockCsv(); },
   sha256: function (s) { return toHex(sha256Bytes(utf8(s))); },
@@ -4576,7 +4678,7 @@ window.__APP = {
     unitPrice: function (code) { var it = itemByCode(code); return it ? unitPrice(it) : null; }
   },
   resetAll: function () {
-    ['sc.items', 'sc.order', 'sc.stock', 'sc.notices', 'sc.holiday', 'sc.tasklist', 'sc.tasks', 'sc.pin', 'sc.owner.blob', 'sc.health.alert'].forEach(function (k) {
+    ['sc.items', 'sc.order', 'sc.stock', 'sc.notices', 'sc.holiday', 'sc.tasklist', 'sc.tasks', 'sc.pin', 'sc.owner.blob', 'sc.health.alert', 'sc.meta'].forEach(function (k) {
       LS.del(k);
     });
   },
