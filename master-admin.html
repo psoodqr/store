@@ -556,7 +556,7 @@ function demoRpc(fn, a) {
     var tries = 0;
     while (!code) { code = randCode(); if (!demoByKey(db, code)) break; if (++tries > 20) return { ok: false, reason: 'code_gen' }; }
     var days = Math.min(3650, Math.max(1, parseInt(a.p_days, 10) || 30));
-    var maxd = Math.min(20, Math.max(1, parseInt(a.p_devices, 10) || 3));
+    var maxd = Math.min(20, Math.max(1, parseInt(a.p_devices, 10) || 5));
     var st = {
       id: 'demo-' + code.toLowerCase().replace(/[^a-z0-9]/g, ''),
       code: code, name: String(a.p_name || '내 매장').slice(0, 40) || '내 매장',
@@ -828,7 +828,7 @@ function modalIssue() {
           '<label><input type="radio" name="issDays" value="365"><span>1년</span></label>' +
         '</div></div>' +
       '<div class="field"><label for="issDev">최대 동시 접속 기기 수 (1~20)</label>' +
-        '<input id="issDev" class="input" type="number" min="1" max="20" value="3"></div>' +
+        '<input id="issDev" class="input" type="number" min="1" max="20" value="5"></div>' +
       '<div class="field"><label for="issCode">코드 직접 지정 (선택 · 비우면 자동)</label>' +
         '<input id="issCode" class="input code" type="text" maxlength="24" placeholder="예: CAFE-2026" autocomplete="off"></div>' +
       '<p class="hint" style="margin:-4px 0 8px">코드 <b>DEMO</b> 는 체험 모드(샘플 매장 둘러보기)용으로 예약되어 있습니다. 실제 매장 코드로는 비워 두세요.</p>' +
@@ -841,7 +841,7 @@ function modalIssue() {
     e.preventDefault();
     var name = String($('#issName').value || '').trim() || '내 매장';
     var days = parseInt(($('input[name="issDays"]:checked') || {}).value || '30', 10);
-    var dev = parseInt($('#issDev').value || '3', 10);
+    var dev = parseInt($('#issDev').value || '5', 10);
     var code = normalizeCode($('#issCode').value || '');
     var err = $('[data-err]');
     if (code && !codeOk(code)) { err.textContent = '코드는 영문·숫자·- 로 4~24자입니다.'; return; }
@@ -876,7 +876,7 @@ function modalIssue() {
      '평생 무제한'만 만료일 지정 함수(master_set_expiry)를 한 번 더 불러 2099-12-31 로 맞춘다.
    · 5개씩 묶어 차례로 호출해 동시 요청이 몰리지 않게 한다.
    · 로컬 데모 모드에서도 같은 흐름으로 N개를 만든다. */
-var BULK = { busy: false, total: 0, done: 0, fail: 0, rows: [], dev: 3, plan: '365', prefix: '미사용 코드' };
+var BULK = { busy: false, total: 0, done: 0, fail: 0, rows: [], dev: 5, plan: '365', prefix: '미사용 코드' };
 var BULK_BATCH = 5;
 var BULK_LIFE_ISO = '2099-12-31T23:59:59+09:00';
 
@@ -899,7 +899,7 @@ function modalBulk() {
         '<option value="365" selected>1년 (365일)</option>' +
         '<option value="90">90일</option><option value="30">30일</option></select></div>' +
       '<div class="field"><label for="bulkDev">최대 동시 접속 기기 수 (1~20)</label>' +
-        '<input id="bulkDev" class="input" type="number" min="1" max="20" value="3"></div>' +
+        '<input id="bulkDev" class="input" type="number" min="1" max="20" value="5"></div>' +
       '<div class="field"><label for="bulkPrefix">매장 이름 접두어</label>' +
         '<input id="bulkPrefix" class="input" type="text" maxlength="30" value="미사용 코드" placeholder="예: 미사용 코드"></div>' +
       '<p class="hint" style="margin:2px 0 0">매장 이름은 <b>접두어-001</b> 처럼 번호가 붙습니다. 다 만든 뒤 판매처(크몽·스마트스토어) 자동 발송 시트에 붙여 넣도록 <b>코드 목록 복사</b>와 <b>CSV 다운로드(UTF-8 BOM)</b>를 제공합니다.</p>' +
@@ -927,7 +927,7 @@ function bulkStart() {
   if (BULK.busy) return;
   var qty = parseInt(($('#bulkQty') || {}).value || '10', 10);
   var plan = ($('#bulkPlan') || {}).value || '365';
-  var dev = parseInt(($('#bulkDev') || {}).value || '3', 10);
+  var dev = parseInt(($('#bulkDev') || {}).value || '5', 10);
   var prefix = String(($('#bulkPrefix') || {}).value || '').trim().slice(0, 30) || '미사용 코드';
   var err = $('[data-err]');
   if (!(qty >= 1 && qty <= 100)) { if (err) err.textContent = '수량은 1~100개까지입니다.'; return; }
