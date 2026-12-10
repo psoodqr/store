@@ -916,18 +916,36 @@ function dateParts(s) {
   var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s == null ? '' : s));
   if (!m) return null;
   var y = +m[1], mo = +m[2], d = +m[3];
+  if (y < 1900 || y > 2100) return null;                 // 연도 4자리·1900~2100 밖(6자리 오입력 등)은 날짜로 보지 않는다
   if (mo < 1 || mo > 12 || d < 1) return null;
   if (d > new Date(y, mo, 0).getDate()) return null;
   return { y: y, m: mo, d: d };
 }
-/* 1년 뒤 날짜. 윤년 2월 29일은 다음 해 2월 28일로 맞춘다. */
+/* 1년 뒤 날짜. 윤년 2월 29일은 다음 해 2월 28일로 맞추고, 2100년을 넘기면 비운다. */
 function addOneYear(s) {
   var p = dateParts(s);
   if (!p) return '';
   var y = p.y + 1, m = p.m, d = p.d;
+  if (y > 2100) return '';
   var dim = new Date(y, m, 0).getDate();
   if (d > dim) d = dim;
   return y + '-' + pad2(m) + '-' + pad2(d);
+}
+/* 공지 날짜는 'MM-DD' 로 보관한다. 2026-12-10 · 20261210 · 1210 처럼 들어와도 MM-DD 로 맞춘다.
+   해석할 수 없는 값(12 1 026 등)은 앞 5자만 남긴다(입력칸 maxlength=5 와 같은 규칙). */
+function normNoticeDate(v) {
+  var s = String(v == null ? '' : v).replace(/[^0-9\-]/g, '');
+  var m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s) || /^(\d{4})(\d{2})(\d{2})$/.exec(s);
+  if (m) {
+    var mo = +m[2], dy = +m[3];
+    if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) return pad2(mo) + '-' + pad2(dy);
+  }
+  var m2 = /^(\d{1,2})-?(\d{1,2})$/.exec(s);
+  if (m2) {
+    var mo2 = +m2[1], dy2 = +m2[2];
+    if (mo2 >= 1 && mo2 <= 12 && dy2 >= 1 && dy2 <= 31) return pad2(mo2) + '-' + pad2(dy2);
+  }
+  return s.slice(0, 5);
 }
 /* 오늘(로컬 자정) 기준 남은 일수. 지났으면 음수, 날짜가 없으면 null */
 function daysLeft(s) {
@@ -1386,15 +1404,31 @@ function switchTab(id) {
   window.scrollTo(0, 0);
 }
 
-/* ---------- 토스트 ---------- */
+/* ---------- 토스트 ----------
+   같은 문구가 폴링·에코로 반복되면 타이머를 계속 되감아 화면에서 영영 사라지지 않는다.
+   그래서 한 번 뜬 토스트는 TOAST_MS 뒤에 반드시 사라지고, 같은 문구는 8초 안에 다시 뜨지 않는다. */
 var toastTm = null;
+var toastMsg = '';
+var toastAt = 0;
+var TOAST_MS = 2500;
+var TOAST_QUIET_MS = 8000;
+function hideToast() {
+  if (toastTm) { clearTimeout(toastTm); toastTm = null; }
+  var t = $('#toast');
+  if (t) t.classList.remove('show');
+}
 function toast(msg) {
   var t = $('#toast');
   if (!t) return;
+  msg = String(msg == null ? '' : msg);
+  var now = Date.now();
+  if (msg === toastMsg && now - toastAt < TOAST_QUIET_MS) return;   // 같은 문구는 다시 띄우지 않는다(이미 떠 있으면 그대로)
+  toastMsg = msg;
+  toastAt = now;
   t.textContent = msg;
   t.classList.add('show');
-  clearTimeout(toastTm);
-  toastTm = setTimeout(function () { t.classList.remove('show'); }, 2400);
+  if (toastTm) clearTimeout(toastTm);
+  toastTm = setTimeout(hideToast, TOAST_MS);
 }
 
 /* ---------- 모달 ---------- */
@@ -1494,8 +1528,15 @@ function render() {
         return;
       }
     } else if (S.tab === 'task') { html = taskViewHtml(); }
-    else if (S.tab === 'order') { html = orderViewHtml(); }
-    else if (S.tab === 'stock') { html = stockViewHtml(); after = autosizeMemos; }
+    else if (S.tab === 'order') {
+      html = orderViewHtml();
+      /* 상태 하나로 그리고, 그린 뒤 한 번 더 맞춘다(알약·검색칸·목록이 어긋나지 않게) */
+      after = function () { applyListFilter('order'); };
+    }
+    else if (S.tab === 'stock') {
+      html = stockViewHtml();
+      after = function () { autosizeMemos(); applyListFilter('stock'); };
+    }
     else { html = noticeViewHtml(); }
   } catch (err) {
     if (window.console && console.error) console.error(err);
@@ -1734,16 +1775,38 @@ function findBarHtml(kind, f, placeholder) {
     '<span class="find-n" data-out="' + kind + '-findn">표시 ' + S.items.length + ' / ' + S.items.length + '</span>' +
   '</div>';
 }
-function filterMatches(kind, it) {
+function filterState(kind) {
   var f = kind === 'order' ? S.orderFilter : S.stockFilter;
+  if (!f || typeof f !== 'object') f = { q: '', cat: 'all' };
+  if (typeof f.q !== 'string') f.q = f.q == null ? '' : String(f.q);
+  /* 품목에서 사라진 카테고리가 남아 있으면 '전체'로 되돌린다(빈 목록에 갇히지 않게) */
+  if (f.cat !== 'all' && itemCats().indexOf(f.cat) < 0) f.cat = 'all';
+  if (kind === 'order') S.orderFilter = f; else S.stockFilter = f;
+  return f;
+}
+function filterMatches(kind, it) {
+  var f = filterState(kind);
   var q = String(f.q || '').trim().toLowerCase();
   var cat = itemCat(it);
   if (f.cat !== 'all' && cat !== f.cat) return false;
   if (!q) return true;
   return (it.name + ' ' + it.code + ' ' + cat).toLowerCase().indexOf(q) >= 0;
 }
+/* 필터 UI(알약·검색칸)를 상태 하나로 다시 맞춘다.
+   → 알약은 눌려 있는데 목록은 전체인(또는 그 반대인) 어긋난 화면이 생길 수 없다. */
+function syncFilterChrome(kind) {
+  var f = filterState(kind);
+  $$('.catpill[data-target="' + kind + '"]').forEach(function (p) {
+    var on = p.getAttribute('data-cat') === f.cat;
+    p.classList.toggle('on', on);
+    p.setAttribute('aria-pressed', String(on));
+  });
+  var input = $('[data-find="' + kind + '"]');
+  if (input && input.value !== f.q) input.value = f.q;
+}
 /* 행은 모두 그려 두고 보이기만 바꾼다 → 검색해도 입력한 수량·메모가 그대로 남는다 */
 function applyListFilter(kind) {
+  syncFilterChrome(kind);
   var rows = kind === 'order' ? $$('.orow') : $$('[data-row]');
   var attr = kind === 'order' ? 'data-code' : 'data-row';
   var shown = 0;
@@ -1760,15 +1823,8 @@ function applyListFilter(kind) {
   return shown;
 }
 function clearListFilter(kind) {
-  var f = kind === 'order' ? S.orderFilter : S.stockFilter;
-  f.q = ''; f.cat = 'all';
-  var input = $('[data-find="' + kind + '"]');
-  if (input) input.value = '';
-  $$('.catpill[data-target="' + kind + '"]').forEach(function (p) {
-    var on = p.getAttribute('data-cat') === 'all';
-    p.classList.toggle('on', on);
-    p.setAttribute('aria-pressed', String(on));
-  });
+  var f = filterState(kind);
+  f.q = '';                 // × 는 검색어만 지운다(카테고리 알약은 그대로)
   applyListFilter(kind);
 }
 
@@ -1787,7 +1843,7 @@ function orderCount() {
 }
 function orderViewHtml() {
   var k = orderCount();
-  var f = S.orderFilter;
+  var f = filterState('order');
   var rows = S.items.map(function (it) {
     var q = orderQty(it.code);
     return '<div class="orow' + (q > 0 ? ' on' : '') + (filterMatches('order', it) ? '' : ' fhide') + '" data-code="' + esc(it.code) + '">' +
@@ -1884,7 +1940,7 @@ function stockInputCount() {
 }
 function stockViewHtml() {
   var k = stockInputCount();
-  var f = S.stockFilter;
+  var f = filterState('stock');
   var head = '<div class="trow thead" role="row">' +
     ['품목', '현재고', '메모'].map(function (t) { return '<div class="cell" role="columnheader">' + t + '</div>'; }).join('') +
     '</div>';
@@ -2001,22 +2057,35 @@ var DEFAULT_OWNER_PIN = '0000';
 var DEFAULT_MANAGER_PIN = '1111';
 
 /* 저장 구조: { owner:{hash,def}, manager:{hash,def} }
-   예전 단일 PIN 저장값({hash,def})은 사장님 PIN으로 옮겨 그대로 쓸 수 있게 한다. */
+   예전 단일 PIN 저장값({hash,def})은 사장님 PIN으로 옮겨 그대로 쓸 수 있게 한다.
+
+   ※ PIN 메타는 서버(Supabase jsonb)를 한 번 거치면 객체 키 순서가 바뀐다
+     (jsonb 는 키를 길이→바이트 순으로 다시 배열한다: {hash,def} → {def,hash}).
+     그래서 PIN 이 바뀌었는지는 JSON 문자열이 아니라 '해시 값'으로 비교해야 한다. */
+function pinMetaShape(v) {
+  if (!v || typeof v !== 'object') return null;
+  var owner = (v.owner && typeof v.owner === 'object') ? v.owner : (v.hash ? { hash: v.hash, def: v.def } : null);
+  var manager = (v.manager && typeof v.manager === 'object') ? v.manager : null;
+  return {
+    owner: { hash: (owner && owner.hash) ? String(owner.hash) : '', def: !!(owner && owner.def) },
+    manager: { hash: (manager && manager.hash) ? String(manager.hash) : '', def: !!(manager && manager.def) }
+  };
+}
+function pinOwnerHash(v) { var s = pinMetaShape(v); return s ? s.owner.hash : ''; }
+function samePinMeta(a, b) {
+  var x = pinMetaShape(a), y = pinMetaShape(b);
+  return !!x && !!y && x.owner.hash === y.owner.hash && x.manager.hash === y.manager.hash;
+}
 function pinState() {
   var meta = LS.get('sc.pin', null);
+  var shape = pinMetaShape(meta);
   var changed = false;
-  if (!meta || typeof meta !== 'object') { meta = {}; changed = true; }
-  if (meta.hash) {
-    meta = {
-      owner: { hash: meta.hash, def: !!meta.def },
-      manager: { hash: pinHash(DEFAULT_MANAGER_PIN), def: true }
-    };
-    changed = true;
-  }
-  if (!meta.owner || !meta.owner.hash) { meta.owner = { hash: pinHash(DEFAULT_OWNER_PIN), def: true }; changed = true; }
-  if (!meta.manager || !meta.manager.hash) { meta.manager = { hash: pinHash(DEFAULT_MANAGER_PIN), def: true }; changed = true; }
-  if (changed) savePinMeta(meta);
-  return meta;
+  if (!shape) { shape = pinMetaShape({}); changed = true; }
+  if (!shape.owner.hash) { shape.owner = { hash: pinHash(DEFAULT_OWNER_PIN), def: true }; changed = true; }
+  if (!shape.manager.hash) { shape.manager = { hash: pinHash(DEFAULT_MANAGER_PIN), def: true }; changed = true; }
+  /* 키 순서만 다른 같은 값이면 다시 저장·전송하지 않는다(에코마다 버전만 올리던 원인) */
+  if (changed || !samePinMeta(meta, shape)) savePinMeta(shape);
+  return shape;
 }
 function pinModal() {
   var meta = pinState();
@@ -2552,7 +2621,7 @@ function bepViewHtml() {
 }
 function cupsOrDash(v) { return v === null || v === undefined ? '—' : fmt1(v); }
 function bepBasisNote(r) {
-  if (!r.daysOk) return '월 영업일수를 넣으면 하루 목표 매출과 판매량이 나옵니다. (지금은 월 값만 계산합니다)';
+  if (!r.daysOk) return '월 영업일수를 넣으면 하루 목표 매출과 판매량까지 계산합니다. 지금은 영업일수가 없어 월 값만 보여 줍니다.';
   return 'BEP 일 판매량 ' + fmt1(r.bepCups) + '건 × ' + r.days + '일 = 월 ' + fmt(r.needMonthCups) + '건으로 월 값과 맞춰 두었습니다.';
 }
 function refreshBep() {
@@ -2920,8 +2989,8 @@ function healthViewHtml() {
     var s = healthStatus(h.expire);
     return '<div class="trow" data-health="' + esc(h.id) + '" role="row">' +
       '<div class="cell name" role="cell"><input type="text" maxlength="12" data-hl="' + esc(h.id) + '" data-key="name" value="' + esc(h.name) + '" aria-label="직원 이름"></div>' +
-      '<div class="cell date" data-label="검사일" role="cell"><input type="date" data-hl="' + esc(h.id) + '" data-key="exam" value="' + esc(h.exam) + '" aria-label="' + esc(h.name) + ' 검사일"></div>' +
-      '<div class="cell date" data-label="만료일" role="cell"><input type="date" data-hl="' + esc(h.id) + '" data-key="expire" value="' + esc(h.expire) + '" aria-label="' + esc(h.name) + ' 만료일"></div>' +
+      '<div class="cell date" data-label="검사일" role="cell"><input type="date" min="1900-01-01" max="2100-12-31" data-hl="' + esc(h.id) + '" data-key="exam" value="' + esc(h.exam) + '" aria-label="' + esc(h.name) + ' 검사일"></div>' +
+      '<div class="cell date" data-label="만료일" role="cell"><input type="date" min="1900-01-01" max="2100-12-31" data-hl="' + esc(h.id) + '" data-key="expire" value="' + esc(h.expire) + '" aria-label="' + esc(h.name) + ' 만료일"></div>' +
       '<div class="cell num" data-label="상태" role="cell"><span class="badge ' + s.cls + '" data-out="hs-' + esc(h.id) + '">' + s.label + '</span></div>' +
       '<div class="cell act" role="cell"><button type="button" class="btn sm ghost" data-act="health-del" data-id="' + esc(h.id) + '">삭제</button></div>' +
     '</div>';
@@ -2952,13 +3021,23 @@ function healthInput(e) {
   var key = f.getAttribute('data-key');
   if (key === 'name') {
     rec.name = String(f.value || '').slice(0, 12);
-  } else if (key === 'exam') {
-    rec.exam = dateParts(f.value) ? f.value : '';
-    rec.expire = rec.exam ? addOneYear(rec.exam) : '';
-    var ex = $('[data-hl="' + id + '"][data-key="expire"]');
-    if (ex) ex.value = rec.expire;
-  } else if (key === 'expire') {
-    rec.expire = dateParts(f.value) ? f.value : '';
+  } else {
+    /* 날짜 칸: 연도 4자리(1900~2100)·YYYY-MM-DD 만 받는다.
+       6자리 오입력 등 잘못된 값은 저장하지 않고, 칸을 직전 값으로 되돌린다(모르는 만료일을 만들지 않음). */
+    var raw = String(f.value == null ? '' : f.value).trim();
+    if (raw && !dateParts(raw)) {
+      f.value = (key === 'exam' ? rec.exam : rec.expire) || '';
+      toast('날짜는 연도 4자리(1900~2100) · YYYY-MM-DD 형식으로 넣어 주세요');
+      return;
+    }
+    if (key === 'exam') {
+      rec.exam = raw ? raw : '';
+      rec.expire = rec.exam ? addOneYear(rec.exam) : '';
+      var ex = $('[data-hl="' + id + '"][data-key="expire"]');
+      if (ex) ex.value = rec.expire;
+    } else {
+      rec.expire = raw ? raw : '';
+    }
   }
   saveOwner();
   refreshHealth();
@@ -3402,7 +3481,7 @@ function settingInput(e) {
     if (key === 'pin') n.pin = !!f.checked;
     else if (key === 'title') n.title = String(f.value).slice(0, 40);
     else if (key === 'body') n.body = String(f.value).slice(0, 300);
-    else if (key === 'date') n.date = String(f.value).replace(/[^0-9\-]/g, '').slice(0, 5);
+    else if (key === 'date') n.date = normNoticeDate(f.value);
     saveNotices();
     if (key === 'body') autosizeNotices();
     return;
@@ -3830,14 +3909,23 @@ function applyStoreData(d) {
   /* order · stock 은 받지 않는다: 원격 값이 이 기기의 발주 수량·재고 기록을 덮지 않도록 로컬 유지 */
   if (d.meta !== undefined) { S.meta = normalizeMeta(d.meta); LS.set('sc.meta', S.meta); }
   if (d.tasks) { S.tasks = normalizeTasks(d.tasks); LS.set('sc.tasks', S.tasks); }
-  if (typeof d.alert === 'boolean') { S.healthAlert = d.alert; LS.set('sc.health.alert', d.alert); }  if (d.pin) {
+  if (typeof d.alert === 'boolean') { S.healthAlert = d.alert; LS.set('sc.health.alert', d.alert); }
+  if (d.pin) {
     var before = LS.get('sc.pin', null);
-    var changedPin = before && JSON.stringify(before) !== JSON.stringify(d.pin);
-    LS.set('sc.pin', d.pin);
-    /* 다른 기기에서 사장님 PIN 을 바꾼 경우: 이 기기의 열린 관리자 화면은 다시 잠근다 */
-    if (changedPin && S.owner) {
+    var next = pinMetaShape(d.pin) || pinMetaShape({});
+    var prevHash = pinOwnerHash(before);
+    LS.set('sc.pin', next);   // 키 순서를 앱 표준형으로 통일해 저장(다음 비교가 흔들리지 않게)
+    /* 실제로 사장님 PIN(재무 암호문을 여는 열쇠)이 바뀐 경우에만 잠근다.
+       - 키 순서만 다른 에코(저장 직후 다중 접속 폴링)로는 절대 잠기지 않는다.
+       - 매니저 PIN 만 바뀐 경우에도 사장님 화면은 그대로 둔다(암호문 열쇠는 그대로).
+       - 지금 이 화면을 연 PIN 이 여전히 사장님 PIN 이면 잠글 이유가 없다. */
+    var nowHash = next.owner.hash;
+    var ownerPinChanged = !!prevHash && !!nowHash && prevHash !== nowHash;
+    var myPinStillValid = !!S.pin && !!nowHash && pinHash(S.pin) === nowHash;
+    if (ownerPinChanged && !myPinStillValid && S.owner) {
       S.owner = null; S.pin = null; S.mode = 'staff'; S.role = 'staff';
-      toast('다른 기기에서 PIN이 바뀌어 관리자 화면을 다시 잠갔습니다');
+      CLOUD.lockNoticeAt = Date.now();   // 이 안내가 일반 동기화 토스트에 바로 덮히지 않게
+      toast('다른 기기에서 사장님 PIN이 바뀌어 관리자 화면을 다시 잠갔습니다');
     }
   }
   if (typeof d.secret === 'string' && d.secret) LS.set('sc.owner.blob', d.secret);
@@ -3901,7 +3989,10 @@ function flushNow() {
     } catch (e) { }
   });
 }
-function savePinMeta(meta) { LS.set('sc.pin', meta); cloudTouch('pin', meta); }
+function savePinMeta(meta) {
+  var s = pinMetaShape(meta) || meta;
+  LS.set('sc.pin', s); cloudTouch('pin', s);
+}
 function flushPending() {
   if (!CLOUD.signedIn || CLOUD.pushBusy) return;
   var keys = Object.keys(CLOUD.pending);
@@ -3968,14 +4059,22 @@ function pollTick() {
 function applyRemote(data, version) {
   var wait = Object.keys(CLOUD.pending);     // 아직 못 보낸 내 변경은 원격값으로 덮지 않는다
   var d = {};
-  Object.keys(data || {}).forEach(function (k) { if (wait.indexOf(k) < 0) d[k] = data[k]; });
+  var changedKeys = [];
+  Object.keys(data || {}).forEach(function (k) {
+    if (wait.indexOf(k) < 0) { d[k] = data[k]; changedKeys.push(k); }
+  });
   applyStoreData(d);
   CLOUD.version = Math.max(CLOUD.version, version || 0);
   var ae = document.activeElement;
   var typing = ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName);
   if (typing) { CLOUD.pendingRender = true; return; }
   render();
-  if (Date.now() - CLOUD.lastToast > 12000) {
+  /* PIN·암호문·보건증 알림만 바뀐 에코는 화면에 보이는 내용이 그대로다.
+     (저장 직후 나의 변경이 되돌아오는 경우에도 이 안내가 뜨지 않는다) */
+  var silent = changedKeys.length > 0 && changedKeys.every(function (k) {
+    return k === 'pin' || k === 'secret' || k === 'alert';
+  });
+  if (!silent && Date.now() - (CLOUD.lockNoticeAt || 0) > 4000 && Date.now() - CLOUD.lastToast > 12000) {
     CLOUD.lastToast = Date.now();
     toast('다른 기기에서 바뀐 내용을 반영했습니다');
   }
@@ -4556,7 +4655,7 @@ function onMainInput(e) {
   var find = e.target.closest('[data-find]');
   if (find) {
     var kind = find.getAttribute('data-find');
-    var flt = kind === 'order' ? S.orderFilter : S.stockFilter;
+    var flt = filterState(kind);
     flt.q = find.value;
     applyListFilter(kind);
     return;
@@ -4594,8 +4693,9 @@ function onClick(e) {
   if (tabBtn && tabBtn.closest('.tabbar')) { LAST_POINTER_ACT = null; switchTab(tabBtn.getAttribute('data-tab')); return; }
   var el = e.target.closest('[data-act]');
   /* 입력칸 blur(change) 처리 중 render() 로 버튼이 새로 그려져 클릭이 씹히는 경우 보완:
-     같은 손가락·마우스 동작의 pointerdown 에서 눌렀던 버튼을 그대로 실행한다. */
-  if (!el && LAST_POINTER_ACT && Date.now() - LAST_POINTER_ACT.t < 900) el = LAST_POINTER_ACT.el;
+     같은 손가락·마우스 동작의 pointerdown 에서 눌렀던 버튼을 그대로 실행한다.
+     단, 그 버튼이 아직 화면에 살아 있으면(다른 곳을 눌렀을 뿐) 다시 실행하지 않는다. */
+  if (!el && LAST_POINTER_ACT && !LAST_POINTER_ACT.el.isConnected && Date.now() - LAST_POINTER_ACT.t < 900) el = LAST_POINTER_ACT.el;
   LAST_POINTER_ACT = null;
   if (!el) return;
   var act = el.getAttribute('data-act');
@@ -4626,13 +4726,8 @@ function onClick(e) {
       break;
     case 'cat': {
       var fkind = el.getAttribute('data-target');
-      var fobj = fkind === 'order' ? S.orderFilter : S.stockFilter;
+      var fobj = filterState(fkind);
       fobj.cat = el.getAttribute('data-cat');
-      $$('.catpill[data-target="' + fkind + '"]').forEach(function (p) {
-        var on = p.getAttribute('data-cat') === fobj.cat;
-        p.classList.toggle('on', on);
-        p.setAttribute('aria-pressed', String(on));
-      });
       applyListFilter(fkind);
       break;
     }
@@ -4711,9 +4806,15 @@ function onClick(e) {
       break;
     case 'notice-del': {
       var nid = el.getAttribute('data-id');
-      S.notices = S.notices.filter(function (n) { return n.id !== nid; });
-      saveNotices(); render();
-      toast('공지를 삭제했습니다');
+      var nrow = S.notices.filter(function (n) { return n.id === nid; })[0];
+      var ntitle = nrow && nrow.title ? nrow.title : '선택한 공지';
+      askConfirm('공지 삭제',
+        '‘<b>' + esc(ntitle) + '</b>’ 공지를 삭제합니다.<br>되돌릴 수 없습니다.',
+        '삭제', function () {
+          S.notices = S.notices.filter(function (n) { return n.id !== nid; });
+          saveNotices(); render();
+          toast('공지를 삭제했습니다');
+        });
       break;
     }
     case 'holiday-add': {
@@ -4924,7 +5025,7 @@ function boot() {
 
 /* ---------- 검수용 훅 (관리자 데이터는 잠금 상태에서 꺼낼 수 없음) ---------- */
 window.__APP = {
-  version: '1.4.1',
+  version: '1.4.2',
   state: function () { return { mode: S.mode, tab: S.tab, ownerUnlocked: !!S.owner }; },
   role: function () { return S.role; },
   pinMeta: function () { var m = pinState(); return { ownerDef: !!m.owner.def, managerDef: !!m.manager.def }; },
