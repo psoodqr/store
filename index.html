@@ -243,7 +243,7 @@ footer.foot{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 30px
   .trow{grid-template-columns:1fr 1fr!important;gap:10px 12px;padding:13px}
   .thead{display:none}
   .trow .cell{display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:14px}
-  .trow .cell::before{content:attr(data-label);font-size:10.5px;font-weight:800;color:var(--ink3);letter-spacing:.02em}
+  .trow .cell::before{content:attr(data-label);font-size:12.5px;font-weight:800;color:var(--ink3);letter-spacing:.02em;line-height:1.3}
   .trow .cell.num{align-items:flex-end;text-align:right}
   .trow .cell.num::before{align-self:flex-start}
   .trow .cell.name{grid-column:1/-1;font-size:15.5px;white-space:normal;flex-direction:row;align-items:baseline;gap:7px}
@@ -433,13 +433,14 @@ body.in-app.no-tabs main{padding-bottom:28px}
 
 /* ---------- 발주 ---------- */
 .olist{border:1px solid var(--line);border-radius:13px;overflow:hidden;background:var(--card)}
-.orow{display:grid;grid-template-columns:minmax(0,1fr) 136px;gap:10px;align-items:center;padding:9px 11px;border-top:1px solid var(--line2)}
+.orow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 11px;border-top:1px solid var(--line2)}
 .orow:first-child{border-top:0}
 .orow.on{background:#fffdf5}
 .o-name{min-width:0;display:flex;flex-direction:column;gap:1px}
 .o-name b{font-size:14px;font-weight:700;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .o-name .code{font-size:11px;color:var(--ink3);font-weight:700}
 .step{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.step-unit{flex:none;font-size:11.5px;font-weight:700;color:var(--ink3);white-space:nowrap;letter-spacing:-.01em}
 .sbtn{width:34px;height:34px;flex:none;border:1px solid var(--line);background:var(--card);border-radius:10px;
   font-size:18px;font-weight:800;line-height:1;color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
 .sbtn:hover{border-color:var(--accent2)}
@@ -453,13 +454,21 @@ body.in-app.no-tabs main{padding-bottom:28px}
 .ab-n{font-size:12.5px;color:var(--ink2);font-weight:700;white-space:nowrap}
 .ab-n b{color:var(--accent);font-size:15px}
 .ab-btn{margin-left:auto;flex:1;max-width:280px}
-@media(max-width:360px){.orow{grid-template-columns:minmax(0,1fr) 124px;gap:6px;padding:8px}.step input{width:46px}.sbtn{width:32px}}
+@media(max-width:360px){.orow{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px}.step input{width:46px}.sbtn{width:32px}}
 
 /* ---------- 재고조사 ---------- */
 .t-stock .trow{grid-template-columns:minmax(150px,1fr) 118px minmax(180px,1.45fr)}
+/* 현재고·메모 입력칸: 데스크톱에서도 한 단계 작게 */
+.t-stock .cell.num input[type=number]{padding:4px 8px;line-height:1.35;height:28px}
+.t-stock .cell.span2 input,.t-stock .cell.span2 textarea{padding:4px 8px}
 .t-ing .trow{grid-template-columns:minmax(120px,1.35fr) minmax(96px,1fr) 66px 96px 46px 62px 84px}
 .cell.vendor{font-size:12.5px;color:var(--ink3);font-weight:600;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell input.memo-in{text-align:left}
+/* 메모: 한 줄로 시작해 내용이 길면 아래로 자동 확장 (autoSizeMemo) */
+.cell textarea.memo-in{display:block;width:100%;min-width:0;border:1px solid var(--in-line);background:var(--in);color:inherit;
+  font:inherit;font-size:13.5px;font-weight:700;line-height:1.35;padding:5px 8px;border-radius:8px;text-align:left;
+  resize:none;overflow:hidden;min-height:0;word-break:break-word}
+.cell textarea.memo-in:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 2px rgba(140,107,79,.16)}
 .t-menu .trow{grid-template-columns:minmax(84px,1fr) 72px 64px 56px 68px 54px 70px 68px 68px 74px}
 .t-scen .trow{grid-template-columns:1fr 1.15fr 1.15fr 1fr 60px}
 @media(max-width:1000px){
@@ -576,11 +585,14 @@ body.in-app.no-tabs main{padding-bottom:28px}
 
 /* 재고조사 모바일: 라벨-값 한 줄로 압축 */
 @media(max-width:880px){
-  .t-stock .trow{gap:7px;padding:11px 12px}
-  .t-stock .cell.num,.t-stock .cell.span2{flex-direction:row;align-items:center;gap:8px}
-  .t-stock .cell.num::before,.t-stock .cell.span2::before{flex:none;min-width:62px;font-size:10.5px}
-  .t-stock .cell.num input[type=number]{max-width:104px;margin-left:auto;font-size:16px;padding:8px 10px}
-  .t-stock .cell.span2 input{flex:1;min-width:0}
+  .t-stock .trow{grid-template-columns:1fr!important;gap:6px;padding:10px 12px}
+  .t-stock .cell.num,.t-stock .cell.span2{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}
+  .t-stock .cell.num{justify-content:flex-start}
+  .t-stock .cell.span2{align-items:flex-start}
+  .t-stock .cell.num::before,.t-stock .cell.span2::before{flex:none;min-width:74px;font-size:12.5px;font-weight:800;color:var(--ink3);letter-spacing:.02em;white-space:nowrap;line-height:1.3}
+  .t-stock .cell.span2::before{padding-top:6px}
+  .t-stock .cell.num input[type=number]{max-width:88px;margin-left:0;font-size:14px;padding:5px 8px;line-height:1.35;height:31px}
+  .t-stock .cell.span2 input,.t-stock .cell.span2 textarea{flex:1;min-width:0;font-size:13.5px;padding:5px 8px}
 }
 
 .unitline{display:none}
@@ -1197,6 +1209,15 @@ function saveItems() { LS.set('sc.items', S.items); cloudTouch('items', S.items)
    공지·휴무·작업·품목·meta 만 실시간 동기화한다. */
 function saveOrder() { LS.set('sc.order', S.order); }
 function saveStock() { LS.set('sc.stock', S.stock); }
+/* 메모칸: 짧으면 1줄, 내용이 넘치면 아래로 자동 확장 */
+function autoSizeMemo(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = (el.scrollHeight + 2) + 'px';
+}
+function autosizeMemos() {
+  $$('.t-stock textarea.memo-in').forEach(autoSizeMemo);
+}
 function saveTasks() { LS.set('sc.tasks', S.tasks); cloudTouch('tasks', S.tasks); }
 function saveNotices() { LS.set('sc.notices', S.notices); cloudTouch('notices', S.notices); }
 function saveHoliday() { LS.set('sc.holiday', S.holiday); cloudTouch('holiday', S.holiday); }
@@ -1349,7 +1370,7 @@ function render() {
   }
   if (S.tab === 'task') { main.innerHTML = taskViewHtml(); }
   else if (S.tab === 'order') { main.innerHTML = orderViewHtml(); }
-  else if (S.tab === 'stock') { main.innerHTML = stockViewHtml(); }
+  else if (S.tab === 'stock') { main.innerHTML = stockViewHtml(); autosizeMemos(); }
   else { main.innerHTML = noticeViewHtml(); }
 }
 
@@ -1613,6 +1634,7 @@ function orderViewHtml() {
         '<button type="button" class="sbtn" data-act="oq-dec" data-code="' + esc(it.code) + '" aria-label="' + esc(it.name) + ' 수량 줄이기">−</button>' +
         '<input type="number" min="0" step="1" inputmode="numeric" data-oq="' + esc(it.code) + '" value="' + q + '" aria-label="' + esc(it.name) + ' 발주 수량">' +
         '<button type="button" class="sbtn" data-act="oq-inc" data-code="' + esc(it.code) + '" aria-label="' + esc(it.name) + ' 수량 늘리기">+</button>' +
+        '<span class="step-unit">' + esc(it.buyUnit) + '</span>' +
       '</div>' +
     '</div>';
   }).join('');
@@ -1640,7 +1662,12 @@ function orderText() {
   var lines = ['[발주 요청] ' + (CLOUD.storeName || '샘플 카페') + ' · ' + mmdd()];
   S.items.forEach(function (it) {
     var q = orderQty(it.code);
-    if (q > 0) lines.push('· ' + it.name + ' ' + it.buyUnit + ' × ' + q);
+    if (!(q > 0)) return;
+    var u = String(it.buyUnit || '');
+    /* 단위가 숫자로 시작하면(1kg·500ml) × 2, 아니면(개·박스) 2개 */
+    if (!u) lines.push('· ' + it.name + ' × ' + q);
+    else if (/^[0-9]/.test(u)) lines.push('· ' + it.name + ' ' + u + ' × ' + q);
+    else lines.push('· ' + it.name + ' ' + q + u);
   });
   var k = orderCount();
   if (!k.items) return '[발주 요청] ' + (CLOUD.storeName || '샘플 카페') + ' · ' + mmdd() + '\n(아직 담은 품목이 없습니다)';
@@ -1702,7 +1729,7 @@ function stockViewHtml() {
     return '<div class="trow' + (filterMatches('stock', it) ? '' : ' fhide') + '" data-row="' + esc(it.code) + '" role="row">' +
       '<div class="cell name" role="cell"><b>' + esc(it.name) + '</b><span class="code">' + esc(it.useUnit) + ' · ' + esc(itemCat(it)) + '</span></div>' +
       '<div class="cell num" data-label="현재고 (' + esc(it.useUnit) + ')" role="cell"><input type="number" min="0" step="any" inputmode="decimal" data-stock="qty" value="' + (r.qty === '' || r.qty == null ? '' : r.qty) + '" aria-label="' + esc(it.name) + ' 현재고"></div>' +
-      '<div class="cell span2" data-label="메모" role="cell"><input type="text" class="memo-in" maxlength="40" data-stock="memo" value="' + esc(r.memo || '') + '" aria-label="' + esc(it.name) + ' 메모"></div>' +
+      '<div class="cell span2" data-label="메모" role="cell"><textarea rows="1" class="memo-in" maxlength="80" data-stock="memo" aria-label="' + esc(it.name) + ' 메모">' + esc(r.memo || '') + '</textarea></div>' +
     '</div>';
   }).join('');
 
@@ -4232,6 +4259,11 @@ function syncInfoModal() {
   var desc = CLOUD.mode === 'trial'
     ? '체험 모드 — 샘플 매장을 이 화면 안에서만 돌려 봅니다. 서버와 주고받지 않고 저장되지 않으므로 새로고침하면 처음 상태로 돌아갑니다.'
     : (CLOUD.mode === 'demo' ? '로컬 데모 모드 — 같은 브라우저(같은 주소) 안에서만 공유됩니다.' : 'Supabase 연결 모드 — 다른 기기와 실시간으로 공유됩니다.');
+  /* 직원·체험 모드에서도 사장님 PIN 없이 매장 코드 입력 화면으로 돌아갈 수 있게 한다 */
+  var leaveLabel = CLOUD.mode === 'trial' ? '체험 종료' : '다른 코드로 나가기';
+  var leaveTitle = CLOUD.mode === 'trial'
+    ? '체험을 마치고 매장 코드 입력 화면으로 돌아갑니다'
+    : '이 기기의 매장 연결을 해제하고 매장 코드 입력 화면으로 돌아갑니다';
   openModal(
     '<h2 id="modalTitle">동기화 상태</h2>' +
     '<p>' + desc + '</p>' +
@@ -4244,7 +4276,9 @@ function syncInfoModal() {
       '구독 ' + (CLOUD.expiresAt ? (isLifetimeIso(CLOUD.expiresAt) ? '평생 사용' : '만료일 ' + fmtDay(CLOUD.expiresAt)) : '—') +
       (CLOUD.mode === 'trial' ? ' · 체험 모드' : ' · 동시 접속 ' + (CLOUD.maxDevices || '—') + '대') +
     '</div>' +
-    '<div class="modal-actions"><button type="button" class="btn primary" data-act="modal-close">확인</button></div>',
+    '<div class="modal-actions">' +
+      '<button type="button" class="btn ghost" data-act="cloud-leave" title="' + esc(leaveTitle) + '" aria-label="' + esc(leaveTitle) + '">' + esc(leaveLabel) + '</button>' +
+      '<button type="button" class="btn primary" data-act="modal-close">확인</button></div>',
     { wide: false }
   );
 }
@@ -4320,6 +4354,7 @@ function stockInput(e) {
   row[key] = key === 'qty' ? (f.value === '' ? '' : Math.max(0, num(f.value))) : f.value;
   S.stock.date = todayKey();
   saveStock();
+  if (key === 'memo') autoSizeMemo(f);
   var chip = $('.chips .chip.pos');
   if (chip) chip.innerHTML = '입력 <b>' + stockInputCount() + '</b> / ' + S.items.length + ' 품목';
 }
@@ -4642,6 +4677,16 @@ function boot() {
   $('#main').addEventListener('input', onMainInput);
   $('#main').addEventListener('change', onMainChange);
   $('#main').addEventListener('submit', onMainSubmit);
+  /* 메모 textarea: Enter 는 줄바꿈 대신 입력 마감(포커스 해제) */
+  document.addEventListener('keydown', function (e) {
+    var t = e.target;
+    if (t && t.classList && t.classList.contains('memo-in') && e.key === 'Enter') {
+      e.preventDefault();
+      autoSizeMemo(t);
+      t.blur();
+    }
+  });
+  window.addEventListener('resize', autosizeMemos);
   cloudBoot();      // 매장 코드 인증(또는 자동 접속) → 성공하면 첫 화면을 그린다
 }
 
