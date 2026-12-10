@@ -1157,18 +1157,54 @@ function normalizeItems(list) {
   });
   return list;
 }
+/* 말머리 목록 보정. 서버·저장값이 비었으면 기본 샘플로, 일부가 깨졌으면(요소 null·items 누락 등)
+   그 부분만 걸러 내고 나머지는 살린다. 각 part.items 는 항상 배열, 각 항목은 항상 {id, text} 객체다. */
 function normalizeTaskList(list) {
   if (!Array.isArray(list) || !list.length) list = clone(TASK_SEED);
-  list.forEach(function (p, i) {
-    if (typeof p.part !== 'string' || !p.part.trim()) p.part = '말머리 ' + (i + 1);
-    if (typeof p.time !== 'string') p.time = '';
-    if (!Array.isArray(p.items)) p.items = [];
-    p.items.forEach(function (it, j) {
-      if (!it.id) it.id = 'x' + i + '-' + j;
-      it.text = String(it.text == null ? '' : it.text);
+  var out = [];
+  list.forEach(function (p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return;      // null·원시값 말머리는 버린다
+    var part = {};
+    Object.keys(p).forEach(function (k) { part[k] = p[k]; });
+    part.part = String(p.part == null ? '' : p.part).trim() || ('말머리 ' + (out.length + 1));
+    part.time = typeof p.time === 'string' ? p.time : '';
+    part.items = [];
+    (Array.isArray(p.items) ? p.items : []).forEach(function (it, j) {   // items 가 없거나 배열이 아니면 빈 목록
+      if (!it || typeof it !== 'object' || Array.isArray(it)) return;    // 깨진 항목은 버린다
+      var item = {};
+      Object.keys(it).forEach(function (k) { item[k] = it[k]; });
+      item.id = it.id ? String(it.id) : ('x' + out.length + '-' + j);
+      item.text = String(it.text == null ? '' : it.text);
+      part.items.push(item);
     });
+    out.push(part);
   });
-  return list;
+  if (!out.length) return normalizeTaskList(clone(TASK_SEED));          // 전부 깨졌으면 기본 샘플
+  return out;
+}
+/* 말머리 목록이 화면을 그릴 수 있는 상태인지 (아니면 normalizeTaskList 로 고쳐 저장한다) */
+function taskListOk(list) {
+  if (!Array.isArray(list) || !list.length) return false;
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return false;
+    if (typeof p.part !== 'string' || !p.part.trim()) return false;
+    if (!Array.isArray(p.items)) return false;
+    for (var j = 0; j < p.items.length; j++) {
+      var it = p.items[j];
+      if (!it || typeof it !== 'object' || Array.isArray(it) || !it.id) return false;
+    }
+  }
+  return true;
+}
+/* 작업 체크 상태(tasks) 보정: { date:'YYYY-MM-DD', done:{ 작업id: true } } 형태만 유효하다.
+   done 이 null·배열·문자열이거나 통째로 빠진 서버 응답에서도 항상 순수 객체로 만든다. */
+function normalizeTasks(t) {
+  var src = (t && typeof t === 'object' && !Array.isArray(t)) ? t : null;
+  var raw = (src && src.done && typeof src.done === 'object' && !Array.isArray(src.done)) ? src.done : null;
+  var done = {};
+  if (raw) Object.keys(raw).forEach(function (k) { if (raw[k]) done[k] = true; });
+  return { date: (src && typeof src.date === 'string' && src.date) ? src.date : todayKey(), done: done };
 }
 
 /* ---------- 매장 이름(사장님 전용) ----------
@@ -1201,7 +1237,7 @@ var S = {
   notices: LS.get('sc.notices', null) || clone(NOTICE_SEED),
   holiday: normalizeHoliday(LS.get('sc.holiday', null) || clone(HOLIDAY_SEED)),
   taskList: normalizeTaskList(LS.get('sc.tasklist', null) || clone(TASK_SEED)),
-  tasks: LS.get('sc.tasks', null) || { date: todayKey(), done: {} },
+  tasks: normalizeTasks(LS.get('sc.tasks', null)),
   healthAlert: (function () { var v = LS.get('sc.health.alert', null); return v === null ? HEALTH_ALERT_SEED : !!v; })(),
   meta: normalizeMeta(LS.get('sc.meta', null)),   // 사장님이 정한 매장 이름 등 매장 부가 정보(서버 'meta' 섹션)
   /* 화면 안에서만 쓰는 선택 상태 (저장하지 않음) */
@@ -1392,31 +1428,42 @@ function renderChrome() {
   }).join('');
 }
 
-/* ---------- 렌더 분기 ---------- */
+/* ---------- 렌더 분기 ----------
+   본문 HTML 을 먼저 만들고 나중에 탭 바와 함께 반영한다. 본문 생성이 실패해도
+   ‘탭 버튼은 눌린 것처럼 보이는데 본문은 이전 화면’ 이렇게 어긋나지 않게 하려는 것. */
 function render() {
-  renderChrome();
   var main = $('#main');
-  if (S.mode === 'owner') {
-    if (S.role === 'manager') {
-      S.tab = 'setting';
-      main.innerHTML = settingViewHtml();
-      return;
-    }
-    if (S.owner) {
-      if (S.tab === 'cost') { main.innerHTML = costViewHtml(); }
-      else if (S.tab === 'bep') { main.innerHTML = bepViewHtml(); }
-      else if (S.tab === 'health') { main.innerHTML = healthViewHtml(); }
-      else if (S.tab === 'setting') { main.innerHTML = settingViewHtml(); autosizeNotices(); }
-      else { main.innerHTML = wageViewHtml(); }
-      return;
-    }
-    goStaff();
-    return;
+  var html = null, after = null;
+  try {
+    if (S.mode === 'owner') {
+      if (S.role === 'manager') {
+        S.tab = 'setting';
+        html = settingViewHtml();
+      } else if (S.owner) {
+        if (S.tab === 'cost') { html = costViewHtml(); }
+        else if (S.tab === 'bep') { html = bepViewHtml(); }
+        else if (S.tab === 'health') { html = healthViewHtml(); }
+        else if (S.tab === 'setting') { html = settingViewHtml(); after = autosizeNotices; }
+        else { html = wageViewHtml(); }
+      } else {
+        goStaff();
+        return;
+      }
+    } else if (S.tab === 'task') { html = taskViewHtml(); }
+    else if (S.tab === 'order') { html = orderViewHtml(); }
+    else if (S.tab === 'stock') { html = stockViewHtml(); after = autosizeMemos; }
+    else { html = noticeViewHtml(); }
+  } catch (err) {
+    if (window.console && console.error) console.error(err);
+    html = '<div class="page-head"><h1>화면을 <em>열지 못했</em>습니다</h1>' +
+      '<p class="lead">저장된 내용 일부를 읽지 못해 이 화면을 그리지 못했습니다. 잠시 뒤 다시 눌러 보세요.</p></div>' +
+      '<div class="card"><p class="note">계속되면 <b>관리자 전용 → 백업</b>에서 저장 파일을 내려받아 보관한 뒤, [다시 시도]를 눌러 주세요.</p>' +
+      '<div class="toolbar-actions"><button type="button" class="btn primary" data-act="retry">다시 시도</button></div></div>';
+    after = null;
   }
-  if (S.tab === 'task') { main.innerHTML = taskViewHtml(); }
-  else if (S.tab === 'order') { main.innerHTML = orderViewHtml(); }
-  else if (S.tab === 'stock') { main.innerHTML = stockViewHtml(); autosizeMemos(); }
-  else { main.innerHTML = noticeViewHtml(); }
+  renderChrome();
+  if (main) main.innerHTML = html;
+  if (after) after();
 }
 
 /* ============================================================
@@ -1502,20 +1549,42 @@ function noticeViewHtml() {
 }
 
 /* ---------- 작업 체크 ---------- */
+/* 오늘 날짜로 맞추고, 저장값·서버값이 깨졌으면 S.tasks 를 항상 {date, done:{}} 순수 객체로 되돌린다. */
 function ensureTaskDay() {
   var today = todayKey();
-  if (!S.tasks || S.tasks.date !== today) {
+  var t = (S.tasks && typeof S.tasks === 'object' && !Array.isArray(S.tasks)) ? S.tasks : null;
+  var doneOk = !!(t && t.done && typeof t.done === 'object' && !Array.isArray(t.done));
+  if (!t || t.date !== today) {
+    /* 날짜가 바뀌었거나 저장값이 통째로 깨졌다: 오늘 날짜로 새로 시작 */
+    S.tasks = { date: today, done: {} };
+    saveTasks();
+  } else if (!doneOk) {
+    /* 날짜는 오늘인데 done 만 깨졌다: 읽을 수 있는 체크 상태가 없으니 비우고 다시 시작 */
     S.tasks = { date: today, done: {} };
     saveTasks();
   }
 }
+/* 체크 상태 맵: 항상 살아 있는 순수 객체를 돌려준다(S.tasks.done 이 깨졌으면 여기서 고친다). */
+function taskDone() {
+  if (!S.tasks || typeof S.tasks !== 'object' || Array.isArray(S.tasks)) S.tasks = { date: todayKey(), done: {} };
+  if (!S.tasks.done || typeof S.tasks.done !== 'object' || Array.isArray(S.tasks.done)) S.tasks.done = {};
+  return S.tasks.done;
+}
+/* 말머리 목록도 항상 그릴 수 있는 상태로 (깨진 서버값은 고쳐서 저장) */
+function ensureTaskList() {
+  if (taskListOk(S.taskList)) return;
+  S.taskList = normalizeTaskList(S.taskList);
+  saveTaskList();
+}
 function taskProgress() {
-  ensureTaskDay();
+  ensureTaskDay(); ensureTaskList();
+  var dmap = taskDone();
   var all = 0, done = 0;
   var parts = S.taskList.map(function (p) {
-    var d = p.items.filter(function (it) { return S.tasks.done[it.id]; }).length;
-    all += p.items.length; done += d;
-    return { part: p.part, done: d, total: p.items.length };
+    var items = Array.isArray(p.items) ? p.items : [];
+    var d = items.filter(function (it) { return it && dmap[it.id]; }).length;
+    all += items.length; done += d;
+    return { part: p.part, done: d, total: items.length };
   });
   return { all: all, done: done, parts: parts };
 }
@@ -1527,6 +1596,7 @@ function taskSubValid() {
   return String(i);
 }
 function taskSubTabsHtml() {
+  ensureTaskList();
   var cur = taskSubValid();
   var tabs = [{ key: 'all', label: '전체' }].concat(S.taskList.map(function (p, i) {
     return { key: String(i), label: p.part };
@@ -1537,16 +1607,19 @@ function taskSubTabsHtml() {
   }).join('') + '</div>';
 }
 function taskViewHtml() {
-  ensureTaskDay();
+  ensureTaskDay(); ensureTaskList();
+  var dmap = taskDone();
   var cur = taskSubValid();
   var shown = cur === 'all' ? S.taskList.map(function (part, i) { return { part: part, i: i }; })
     : [{ part: S.taskList[+cur], i: +cur }];
   var list = shown.map(function (row) {
-    var part = row.part, pi = row.i;
-    var d = part.items.filter(function (it) { return S.tasks.done[it.id]; }).length;
-    var r = part.items.length ? Math.round(d / part.items.length * 100) : 0;
-    var items = part.items.map(function (it) {
-      var on = !!S.tasks.done[it.id];
+    var part = (row.part && typeof row.part === 'object') ? row.part : { part: '', time: '', items: [] };
+    var items0 = Array.isArray(part.items) ? part.items : [];
+    var pi = row.i;
+    var d = items0.filter(function (it) { return it && dmap[it.id]; }).length;
+    var r = items0.length ? Math.round(d / items0.length * 100) : 0;
+    var items = items0.map(function (it) {
+      var on = !!dmap[it.id];
       return '<label class="titem' + (on ? ' on' : '') + '">' +
         '<input type="checkbox" data-task="' + esc(it.id) + '"' + (on ? ' checked' : '') + '>' +
         '<span class="tbox" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></span>' +
@@ -1556,7 +1629,7 @@ function taskViewHtml() {
     return '<div class="card part-card">' +
       '<div class="card-h"><h2>' + esc(part.part) + '</h2>' +
       (part.time ? '<span class="sub">' + esc(part.time) + '</span>' : '') +
-      '<span class="spacer"></span><span class="part-prog" data-out="pp-' + pi + '">' + r + '% · ' + d + '/' + part.items.length + '</span></div>' +
+      '<span class="spacer"></span><span class="part-prog" data-out="pp-' + pi + '">' + r + '% · ' + d + '/' + items0.length + '</span></div>' +
       '<div class="tlist">' + (items || '<div class="empty">이 말머리에 등록된 작업이 없습니다.</div>') + '</div></div>';
   }).join('');
 
@@ -2928,8 +3001,10 @@ function partOptionsHtml(sel) {
   }).join('');
 }
 function taskSetHtml() {
+  ensureTaskList();
   var parts = S.taskList.map(function (p, pi) {
-    var rows = p.items.map(function (it, ii) {
+    var items0 = Array.isArray(p.items) ? p.items : [];
+    var rows = items0.map(function (it, ii) {
       return '<div class="tset-row">' +
         '<input type="text" maxlength="60" data-cf="taskitem" data-pi="' + pi + '" data-ii="' + ii + '" data-key="text" ' +
           'value="' + esc(it.text) + '" aria-label="' + esc(p.part) + ' 작업 ' + (ii + 1) + '">' +
@@ -2942,10 +3017,10 @@ function taskSetHtml() {
     var head = '<div class="tset-h">' +
       '<input type="text" class="partname" maxlength="12" data-cf="taskpart" data-pi="' + pi + '" data-key="part" ' +
         'value="' + esc(p.part) + '" aria-label="말머리 이름">' +
-      '<span class="sub"><b data-out="tset-n' + pi + '">' + p.items.length + '</b>개</span>' +
+      '<span class="sub"><b data-out="tset-n' + pi + '">' + items0.length + '</b>개</span>' +
       '<span class="spacer"></span>' +
       (S.confirmPart === pi
-        ? '<span class="del-confirm">말머리와 항목 ' + p.items.length + '개 삭제</span>' +
+        ? '<span class="del-confirm">말머리와 항목 ' + items0.length + '개 삭제</span>' +
           '<button type="button" class="btn sm ghost" data-act="taskpart-del-cancel">취소</button>' +
           '<button type="button" class="btn sm danger" data-act="taskpart-del-ok" data-pi="' + pi + '">삭제</button>'
         : '<button type="button" class="btn sm ghost" data-act="taskpart-del" data-pi="' + pi + '">말머리 삭제</button>') +
@@ -3191,7 +3266,7 @@ function applyBackupData(d) {
   if (Array.isArray(d.notices)) { S.notices = clone(d.notices); saveNotices(); }
   if (d.holiday) { S.holiday = normalizeHoliday(clone(d.holiday)); saveHoliday(); }
   if (Array.isArray(d.tasklist)) { S.taskList = normalizeTaskList(clone(d.tasklist)); saveTaskList(); }
-  if (d.tasks) { S.tasks = clone(d.tasks); saveTasks(); }
+  if (d.tasks) { S.tasks = normalizeTasks(clone(d.tasks)); saveTasks(); }
   if (Array.isArray(d.items)) { S.items = normalizeItems(clone(d.items)); saveItems(); }
   if (d.order) { S.order = clone(d.order); saveOrder(); }
   if (d.stock) { S.stock = clone(d.stock); saveStock(); }
@@ -3699,7 +3774,7 @@ function applyStoreData(d) {
   if (Array.isArray(d.items)) { S.items = normalizeItems(clone(d.items)); LS.set('sc.items', S.items); }
   /* order · stock 은 받지 않는다: 원격 값이 이 기기의 발주 수량·재고 기록을 덮지 않도록 로컬 유지 */
   if (d.meta !== undefined) { S.meta = normalizeMeta(d.meta); LS.set('sc.meta', S.meta); }
-  if (d.tasks) { S.tasks = d.tasks; LS.set('sc.tasks', S.tasks); }
+  if (d.tasks) { S.tasks = normalizeTasks(d.tasks); LS.set('sc.tasks', S.tasks); }
   if (typeof d.alert === 'boolean') { S.healthAlert = d.alert; LS.set('sc.health.alert', d.alert); }  if (d.pin) {
     var before = LS.get('sc.pin', null);
     var changedPin = before && JSON.stringify(before) !== JSON.stringify(d.pin);
@@ -4362,7 +4437,7 @@ function taskChange(e) {
   var cb = e.target.closest('input[data-task]');
   if (!cb) return;
   var id = cb.getAttribute('data-task');
-  S.tasks.done[id] = cb.checked;
+  taskDone()[id] = cb.checked;
   saveTasks();
   var item = cb.closest('.titem');
   if (item) item.classList.toggle('on', cb.checked);
@@ -4491,6 +4566,7 @@ function onClick(e) {
     case 'backup-save': downloadBackup(); break;
     case 'store-name-save': saveStoreName(); break;
     case 'modal-close': closeModal(); break;
+    case 'retry': render(); break;
     case 'task-reset':
       S.tasks = { date: todayKey(), done: {} };
       saveTasks(); render();
@@ -4609,7 +4685,7 @@ function onClick(e) {
       var dpart = S.taskList[dpi];
       if (!dpart) break;
       if (S.taskList.length <= 1) { S.confirmPart = -1; render(); toast('말머리는 최소 1개가 필요합니다'); break; }
-      dpart.items.forEach(function (it) { if (S.tasks && S.tasks.done) delete S.tasks.done[it.id]; });
+      dpart.items.forEach(function (it) { if (it) delete taskDone()[it.id]; });
       S.taskList.splice(dpi, 1);
       saveTaskList(); saveTasks();
       S.confirmPart = -1; S.taskSub = 'all';
@@ -4645,7 +4721,7 @@ function onClick(e) {
       if (!dpart || !dpart.items[dii]) break;
       var dtid = dpart.items[dii].id;
       dpart.items.splice(dii, 1);
-      if (S.tasks.done) { delete S.tasks.done[dtid]; saveTasks(); }
+      delete taskDone()[dtid]; saveTasks();
       saveTaskList(); render();
       toast('작업 항목을 삭제했습니다');
       break;
