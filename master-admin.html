@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <!-- ============================================================
-     ⚙️ 설정: 바로 아래 <script> 의 두 줄
+     v1.5.0 (2026-12-11) 디자인
+       · 무채색 바탕 + 단일 포인트(슬레이트 블루)로 정리, 이모지·컬러 배지·그라데이션 제거
+       · 매장 행마다 [잠금] 추가 — 잠근 매장은 코드·메모·만료·기기 수 수정과 정지·삭제가 막힌다.
+         잠금 상태는 이 브라우저(localStorage)에만 저장되며 Supabase 스키마·RPC 는 그대로다.
+     설정: 바로 아래 <script> 의 두 줄
         SUPABASE_URL / SUPABASE_ANON_KEY 를 index.html 과 똑같이 채우세요.
         비워 두면 로컬 데모 모드로 동작합니다(기본 비밀번호 demo1234).
      ============================================================ -->
@@ -9,7 +13,7 @@
 <meta charset="utf-8">
 <script>
 /* ============================================================
-   ⚙️ 설정 — 이 두 줄만 바꾸면 됩니다.  (자세한 순서: SETUP_GUIDE.md)
+   설정 — 이 두 줄만 바꾸면 됩니다.  (자세한 순서: SETUP_GUIDE.md)
 
    1) SUPABASE_URL      : Supabase 프로젝트 URL
                           예) 'https://abcd1234efgh.supabase.co'
@@ -28,18 +32,19 @@ var SUPABASE_ANON_KEY = 'sb_publishable_xWm25epYQLHSvbeNSZq15w_K9AYxOBp';
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>총괄 관리자 | 매장 코드 발급 · 이용 관리</title>
 <meta name="description" content="매장 코드 발급(평생 이용), 정지·해제, 매장 삭제, 최대 접속 기기 수 설정을 하는 총괄 관리자 페이지입니다. 구매자에게 이 주소를 공유하지 마세요.">
-<meta name="theme-color" content="#faf7f2">
+<meta name="theme-color" content="#f7f8f9">
 <meta name="robots" content="noindex,nofollow">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%234a3428'/%3E%3Ctext x='50' y='66' font-size='46' text-anchor='middle' fill='%23faf7f2' font-family='sans-serif'%3EA%3C/text%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231c1f24'/%3E%3Ctext x='50' y='66' font-size='44' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-weight='600'%3EA%3C/text%3E%3C/svg%3E">
 <style>
 :root{
-  --bg:#faf7f2; --card:#ffffff; --ink:#2c241c; --ink2:#6f6053; --ink3:#8a7b6c;
-  --line:#e8dfd2; --line2:#f2ece2; --accent:#4a3428; --accent2:#8c6b4f;
-  --soft:#f6efe4; --cream:#efe6d8; --in:#fff8e1; --in-line:#e5d3a0;
-  --pos:#1a7a4c; --posbg:#e8f5ee; --warn:#96601a; --warnbg:#fdf3e2;
-  --neg:#b3382b; --negbg:#fbeceb;
-  --shadow:0 1px 2px rgba(44,36,28,.05), 0 10px 28px rgba(44,36,28,.055);
-  --r:16px; --r-s:11px;
+  /* v1.5.0 — 무채색 바탕 + 단일 포인트(슬레이트 블루). */
+  --bg:#f7f8f9; --card:#ffffff; --ink:#191c20; --ink2:#464c55; --ink3:#767d86;
+  --line:#e3e5e8; --line2:#eef0f2; --accent:#1c1f24; --accent2:#3a4048;
+  --soft:#f2f4f6; --cream:#e9edf1; --in:#ffffff; --in-line:#dfe3e7;
+  --pos:#2f6b4f; --posbg:#f2f6f3; --warn:#8a6320; --warnbg:#faf7f0;
+  --neg:#a03a33; --negbg:#faf3f2;
+  --shadow:0 1px 2px rgba(23,27,32,.04);
+  --r:12px; --r-s:9px;
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -53,65 +58,66 @@ button{font:inherit;color:inherit}
 .wrap{max-width:1080px;margin:0 auto;padding:0 16px}
 
 /* top bar */
-.topbar{position:sticky;top:0;z-index:30;background:rgba(250,247,242,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.95);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .topbar-in{display:flex;align-items:center;gap:10px;min-height:58px;padding-top:8px;padding-bottom:8px}
 .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:15px;letter-spacing:-.03em;min-width:0}
 .brand svg{width:22px;height:22px;flex:none;stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .brand small{display:block;font-size:10.5px;font-weight:600;color:var(--ink3);letter-spacing:0}
 .top-right{margin-left:auto;display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end}
 .mode-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);
-  background:var(--soft);color:var(--accent2);font-size:11px;font-weight:800;white-space:nowrap}
+  background:var(--card);color:var(--ink2);font-size:11px;font-weight:600;white-space:nowrap}
 .mode-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.7}
-.mode-badge.remote{background:var(--posbg);border-color:#cfe8db;color:var(--pos)}
+.mode-badge.remote{background:var(--card);border-color:var(--line);color:var(--ink2)}
+.mode-badge.remote::before{background:var(--pos)}
 
 /* buttons */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:38px;padding:8px 14px;border-radius:11px;
-  border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;cursor:pointer;
-  transition:transform .06s,border-color .15s,background .15s;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 13px;border-radius:8px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer;
+  transition:border-color .15s,background .15s;white-space:nowrap}
 .btn:hover{border-color:var(--accent2)}
 .btn:active{transform:scale(.985)}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fbf7f0}
-.btn.primary:hover{filter:brightness(1.07)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#ffffff}
+.btn.primary:hover{background:var(--accent2);border-color:var(--accent2)}
 .btn.ghost{background:transparent}
-.btn.danger{background:var(--negbg);border-color:#f2d5d1;color:var(--neg)}
-.btn.sm{min-height:32px;padding:5px 10px;font-size:12.5px;border-radius:9px}
-.btn[disabled]{opacity:.6;cursor:progress}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid rgba(140,107,79,.45);outline-offset:2px}
+.btn.danger{background:var(--card);border-color:var(--line);color:var(--neg)}
+.btn.sm{min-height:30px;padding:4px 9px;font-size:12.5px;border-radius:7px}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid rgba(28,31,36,.55);outline-offset:2px}
 
 /* layout */
 main{padding:22px 0 46px}
 .page-head{margin-bottom:16px}
-.kicker{font-size:11.5px;font-weight:800;letter-spacing:.1em;color:var(--accent2)}
+.kicker{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--ink3)}
 h1{margin:5px 0 6px;font-size:clamp(22px,5vw,28px);line-height:1.25;letter-spacing:-.035em;font-weight:800}
-h1 em{font-style:normal;box-shadow:inset 0 -.42em var(--cream)}
+h1 em{font-style:normal}
 .lead{margin:0;color:var(--ink2);font-size:13px;max-width:64ch}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:18px}
 .card + .card{margin-top:14px}
 .card-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}
 .card-h h2{font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px}
-.card-h h2::before{content:"";width:3px;height:14px;border-radius:2px;background:var(--accent);opacity:.5}
+.card-h h2::before{content:none}
 .card-h .spacer{margin-left:auto}
 
 /* login */
 .login{max-width:400px;margin:26px auto 0}
-.login .logo{width:52px;height:52px;border-radius:15px;background:var(--accent);display:grid;place-items:center;margin:0 auto 14px}
-.login .logo svg{width:26px;height:26px;stroke:#fbf7f0;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.login .logo{width:48px;height:48px;border-radius:10px;background:var(--accent);display:grid;place-items:center;margin:0 auto 14px}
+.login .logo svg{width:24px;height:24px;stroke:#ffffff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .login h1{text-align:center;font-size:21px}
 .login .lead{text-align:center;margin-bottom:16px}
 .field{display:grid;gap:5px;margin-bottom:11px}
 .field > label{font-size:11.5px;font-weight:700;color:var(--ink2)}
-.input{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:11px 13px;
+.input{width:100%;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:11px 13px;
   font:inherit;font-size:15px;font-weight:700;color:var(--ink);letter-spacing:-.01em}
-.input:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px rgba(140,107,79,.16);background:var(--card)}
+.input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(28,31,36,.12);background:var(--card)}
 .input.code{text-transform:uppercase;letter-spacing:.06em}
 .err{min-height:18px;font-size:12px;font-weight:700;color:var(--neg);margin:2px 0 8px}
 .hint{font-size:11.5px;color:var(--ink3);line-height:1.6;margin:12px 0 0}
 .hint b{color:var(--ink2)}
-.hint code{background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 5px;font-size:11.5px;font-weight:700;color:var(--accent)}
+.hint code{background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font-size:11.5px;font-weight:600;color:var(--ink)}
 
 /* kpi */
 .kpis{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));margin-bottom:16px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:11px 13px;box-shadow:var(--shadow)}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:11px 13px;box-shadow:var(--shadow)}
 .kpi span{display:block;font-size:11px;color:var(--ink3);font-weight:700}
 .kpi b{display:block;margin-top:2px;font-size:20px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .kpi b small{font-size:11.5px;color:var(--ink3);font-weight:700;margin-left:2px}
@@ -125,25 +131,26 @@ h1 em{font-style:normal;box-shadow:inset 0 -.42em var(--cream)}
 .find input{flex:1;min-width:0;border:0;background:transparent;font:inherit;font-size:14px;font-weight:600;padding:9px 0;color:inherit}
 .find input:focus{outline:none}
 .pills{display:flex;gap:6px;flex-wrap:wrap}
-.pill{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:12.5px;
-  font-weight:700;color:var(--ink2);cursor:pointer;white-space:nowrap}
-.pill.on{background:var(--accent);border-color:var(--accent);color:#fbf7f0}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:6px;padding:5px 11px;font-size:12.5px;
+  font-weight:600;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.pill.on{background:var(--accent);border-color:var(--accent);color:#ffffff}
 
 /* store cards */
 .slist{display:grid;gap:12px;grid-template-columns:1fr}
 @media(min-width:900px){.slist{grid-template-columns:1fr 1fr}}
-.scard{background:var(--card);border:1px solid var(--line);border-radius:15px;box-shadow:var(--shadow);padding:14px 15px;min-width:0}
-.scard.off{background:#fdfbf8}
+.scard{background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:14px 15px;min-width:0}
+.scard.off{background:#fbfcfd}
+.scard.locked{border-color:#ccd4dd}
 .scard-h{display:flex;align-items:flex-start;gap:9px;margin-bottom:9px}
 .scard-t{min-width:0;flex:1}
 .scard-t b{display:block;font-size:15px;font-weight:800;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.scard-t .code{display:inline-flex;align-items:center;gap:5px;margin-top:3px;font-size:12.5px;font-weight:800;color:var(--accent2);
-  letter-spacing:.06em;font-variant-numeric:tabular-nums;background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:2px 7px}
-.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:800;white-space:nowrap;flex:none}
-.badge.pos{background:var(--posbg);color:var(--pos)}
-.badge.warn{background:var(--warnbg);color:var(--warn)}
-.badge.neg{background:var(--negbg);color:var(--neg)}
-.badge.neutral{background:var(--soft);color:var(--accent2)}
+.scard-t .code{display:inline-flex;align-items:center;gap:5px;margin-top:3px;font-size:12.5px;font-weight:700;color:var(--ink2);
+  letter-spacing:.06em;font-variant-numeric:tabular-nums;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:2px 7px}
+.badge{display:inline-block;padding:2px 7px;border:1px solid var(--line);border-radius:4px;background:var(--card);color:var(--ink2);font-size:11px;font-weight:700;white-space:nowrap;flex:none}
+.badge.pos{color:var(--pos)}
+.badge.warn{color:var(--warn)}
+.badge.neg{color:var(--neg)}
+.badge.neutral{color:var(--ink2)}
 .scard-meta{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;font-size:12px;color:var(--ink3);
   padding:9px 0;border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);margin-bottom:10px}
 .scard-meta span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -153,40 +160,41 @@ h1 em{font-style:normal;box-shadow:inset 0 -.42em var(--cream)}
 .empty{text-align:center;color:var(--ink3);font-size:13px;padding:26px 10px;border:1px dashed var(--line);border-radius:14px;background:var(--card)}
 
 /* modal */
-.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(44,36,28,.42);backdrop-filter:blur(2px);overflow-y:auto}
-.modal-card{width:100%;max-width:400px;background:var(--card);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.24);padding:20px}
+.modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(20,23,27,.38);backdrop-filter:blur(2px);overflow-y:auto}
+.modal-card{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 16px 40px rgba(20,23,27,.14);padding:20px}
 .modal-card.wide{max-width:560px}
 .modal-card h2{font-size:16px;font-weight:800;margin:0 0 5px}
 .modal-card p{font-size:12.5px;color:var(--ink3);margin:0 0 13px;line-height:1.55}
 .modal-actions{display:flex;gap:8px;margin-top:14px}
 .modal-actions .btn{flex:1}
-.seg{display:flex;gap:5px;padding:4px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.seg{display:flex;gap:4px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:8px}
 .seg label{position:relative;flex:1;cursor:pointer}
 .seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
-.seg span{display:block;text-align:center;padding:6px 4px;border-radius:7px;font-size:12px;font-weight:800;color:var(--ink2)}
-.seg input:checked + span{background:var(--accent);color:#fbf7f0}
+.seg span{display:block;text-align:center;padding:6px 4px;border-radius:6px;font-size:12px;font-weight:600;color:var(--ink2)}
+.seg input:checked + span{background:var(--accent);color:#ffffff}
 /* 1회 결제 '평생 사용' 고정 표시 */
 .life-fixed{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);
-  border-radius:10px;background:var(--soft);font-size:13px;font-weight:800;color:var(--ink)}
+  border-radius:8px;background:var(--soft);font-size:13px;font-weight:700;color:var(--ink)}
 .life-fixed small{font-size:11.5px;font-weight:700;color:var(--ink3)}
 /* 활성/정지 토글 */
 .tgl{display:inline-flex;align-items:center;gap:7px;cursor:pointer;user-select:none;min-height:34px}
 .tgl input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
-.tgl i{position:relative;width:38px;height:22px;border-radius:999px;background:#d8d1c7;transition:background .15s;flex:none}
-.tgl i::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;
-  box-shadow:0 1px 2px rgba(0,0,0,.22);transition:transform .15s}
-.tgl input:checked + i{background:var(--pos)}
+.tgl i{position:relative;width:36px;height:20px;border-radius:999px;background:#d3d7dc;transition:background .15s;flex:none}
+.tgl i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;
+  box-shadow:0 1px 1px rgba(20,23,27,.18);transition:transform .15s}
+.tgl input:checked + i{background:var(--accent)}
+.tgl input:disabled + i{opacity:.45}
 .tgl input:checked + i::after{transform:translateX(16px)}
 .tgl input:focus-visible + i{outline:2px solid var(--accent2);outline-offset:2px}
-.tgl b{font-size:12.5px;font-weight:800;color:var(--ink2)}
-.tgl input:checked ~ b{color:var(--pos)}
+.tgl b{font-size:12.5px;font-weight:600;color:var(--ink2)}
+.tgl input:checked ~ b{color:var(--ink)}
 /* 삭제 확인 모달 — 매장 이름·코드 */
-.del-box{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border:1px solid #f2d5d1;background:var(--negbg);
-  border-radius:12px;padding:11px 13px;margin:4px 0 12px}
+.del-box{display:flex;align-items:center;gap:9px;flex-wrap:wrap;border:1px solid var(--line);background:var(--negbg);
+  border-radius:8px;padding:11px 13px;margin:4px 0 12px}
 .del-box b{font-size:14.5px;font-weight:800;color:var(--neg)}
 .del-box .code{font-size:12.5px;font-weight:800;color:var(--ink2);letter-spacing:.04em}
-.code-box{display:flex;align-items:center;gap:8px;border:1px solid var(--in-line);background:var(--in);border-radius:13px;padding:12px;margin:4px 0 12px}
-.code-box b{flex:1;min-width:0;font-size:19px;font-weight:800;letter-spacing:.07em;color:var(--accent);font-variant-numeric:tabular-nums;
+.code-box{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:12px;margin:4px 0 12px}
+.code-box b{flex:1;min-width:0;font-size:19px;font-weight:700;letter-spacing:.07em;color:var(--ink);font-variant-numeric:tabular-nums;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* ---------- 미사용 매장 코드 일괄 생성 ---------- */
@@ -194,22 +202,32 @@ h1 em{font-style:normal;box-shadow:inset 0 -.42em var(--cream)}
 .bulk-prog span{font-size:12px;font-weight:800;color:var(--ink2);font-variant-numeric:tabular-nums}
 .bulk-bar{height:8px;border-radius:999px;background:var(--soft);border:1px solid var(--line);overflow:hidden}
 .bulk-bar > i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
-.bulk-done{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--soft);
+.bulk-done{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--soft);
   font-size:12.5px;font-weight:700;color:var(--ink2);line-height:1.5}
 .bulk-done b{color:var(--ink);font-weight:800}
 .bulk-done .neg{color:var(--neg);font-weight:800}
 .bulk-done small{display:block;font-size:11.5px;color:var(--ink3);font-weight:700}
-.bulk-out{width:100%;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);
+.bulk-out{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--soft);color:var(--ink);
   font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6;padding:10px 11px;resize:vertical}
-.bulk-out:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px rgba(140,107,79,.16);background:var(--card)}
+.bulk-out:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(28,31,36,.12);background:var(--card)}
 .bulk-acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
 .bulk-acts .btn{flex:1 1 auto}
 @media(max-width:560px){ .bulk-acts{flex-direction:column} .bulk-acts .btn{width:100%;min-height:36px;font-size:12.5px} }
 
+/* 잠금(lock) — 유료 판매 코드 보호. 이 브라우저(localStorage)에 저장된다. */
+.lockbtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:30px;padding:4px 9px;
+  border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink2);font-size:12.5px;
+  font-weight:600;cursor:pointer;white-space:nowrap}
+.lockbtn:hover{border-color:var(--accent2);color:var(--ink)}
+.lockbtn svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lockbtn.on{border-color:var(--accent);color:var(--accent);background:var(--soft)}
+.scard .locknote{margin:0 0 9px;font-size:11.5px;color:var(--ink3);line-height:1.5}
+.scard.locked .scard-acts .btn[disabled]{opacity:.35}
+
 /* toast */
-.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:var(--accent);color:#fbf7f0;
-  padding:11px 18px;border-radius:999px;font-size:13px;font-weight:700;opacity:0;pointer-events:none;
-  transition:opacity .2s,transform .2s;z-index:70;box-shadow:0 10px 26px rgba(0,0,0,.22);max-width:calc(100vw - 32px);text-align:center}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,16px);background:var(--ink);color:#ffffff;
+  padding:10px 16px;border-radius:8px;font-size:13px;font-weight:600;opacity:0;pointer-events:none;
+  transition:opacity .2s,transform .2s;z-index:70;box-shadow:0 8px 20px rgba(20,23,27,.18);max-width:calc(100vw - 32px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 footer.foot{border-top:1px solid var(--line);margin-top:22px;padding:14px 0 26px;font-size:11px;color:var(--ink3);line-height:1.7}
 @media(max-width:420px){
@@ -217,6 +235,14 @@ footer.foot{border-top:1px solid var(--line);margin-top:22px;padding:14px 0 26px
   .card{padding:15px}
   .scard-meta{grid-template-columns:1fr}
   .btn.sm{padding:5px 9px}
+}
+@media(max-width:430px){
+  .brand small{display:none}
+  .brand{font-size:14.5px}
+  .topbar-in{gap:8px}
+  .top-right{gap:5px;flex-wrap:nowrap}
+  .mode-badge{font-size:10px;padding:3px 7px}
+  .top-right .btn.sm{min-height:30px;padding:4px 8px;font-size:12px}
 }
 @media(max-width:360px){
   .brand small{display:none}
@@ -233,16 +259,16 @@ footer.foot{border-top:1px solid var(--line);margin-top:22px;padding:14px 0 26px
    background-color · color · color-scheme 을 모두 명시해 고정한다.
    ============================================================ */
 :root{color-scheme:light}
-select{color-scheme:light;width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);
-  border-radius:12px;padding:11px 13px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
-select:focus{outline:none;border-color:var(--accent2);box-shadow:0 0 0 3px rgba(140,107,79,.16);background:var(--card)}
-select option,select optgroup{color-scheme:light;background-color:#ffffff;color:#2c241c}
-select option:disabled{color:#8a7b6c}
+select{color-scheme:light;width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);
+  border-radius:8px;padding:11px 13px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px rgba(28,31,36,.12);background:var(--card)}
+select option,select optgroup{color-scheme:light;background-color:#ffffff;color:#191c20}
+select option:disabled{color:#767d86}
 @media(prefers-color-scheme:dark){
   select,input,textarea{color-scheme:light}
   select{background-color:var(--bg);color:var(--ink)}
-  select option,select optgroup{background-color:#ffffff;color:#2c241c}
-  select option:disabled{color:#8a7b6c}
+  select option,select optgroup{background-color:#ffffff;color:#191c20}
+  select option:disabled{color:#767d86}
 }
 html[data-theme="dark"] select,body[data-theme="dark"] select,.theme-dark select{background-color:#2a231d;color:#f5eee4;border-color:#4a3f35}
 html[data-theme="dark"] select option,html[data-theme="dark"] select optgroup,
@@ -260,7 +286,7 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
     </div>
     <div class="top-right">
       <span class="mode-badge" id="modeBadge">확인 중</span>
-      <button type="button" class="btn sm ghost" id="changeKeyBtn" data-act="change-key" hidden>🔑 비밀번호 변경</button>
+      <button type="button" class="btn sm ghost" id="changeKeyBtn" data-act="change-key" hidden>비밀번호 변경</button>
       <button type="button" class="btn sm ghost" id="logoutBtn" hidden>로그아웃</button>
     </div>
   </div>
@@ -312,7 +338,7 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
     <div class="page-head">
       <p class="kicker">매장 코드 발급 · 이용 관리</p>
       <h1>매장 <em>목록</em></h1>
-      <p class="lead">결제한 매장에 <b>평생 이용</b> 코드를 발급하고, 필요할 때 정지·삭제합니다. 코드를 받은 매장은 index.html 에 넣어 직원·사장님 기기와 함께 씁니다.</p>
+      <p class="lead">결제한 매장에 <b>평생 이용</b> 코드를 발급하고, 필요할 때 정지·삭제합니다. 판매한 코드는 <b>잠금</b>해 두면 실수로 고치거나 지우지 못합니다.</p>
     </div>
 
     <div class="kpis" id="kpis"></div>
@@ -329,13 +355,13 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
         <button type="button" class="pill" data-filter="suspended">정지</button>
       </div>
       <button type="button" class="btn primary" id="newBtn">+ 새 매장 발급</button>
-      <button type="button" class="btn" id="bulkBtn">🎫 미사용 매장 코드 일괄 생성</button>
+      <button type="button" class="btn" id="bulkBtn">미사용 매장 코드 일괄 생성</button>
       <button type="button" class="btn ghost" id="reloadBtn" aria-label="새로고침">새로고침</button>
     </div>
 
     <div class="slist" id="slist"></div>
     <p class="hint" id="listHint" hidden></p>
-    <footer class="foot">총괄 관리자 화면 · 이 페이지 주소는 구매자에게 공유하지 마세요. 매장 코드와 이용 상태(이용 중·정지)만 다루며, 매장의 실제 업무 데이터(공지·재고·재무)는 이 화면에서 보이지 않습니다.</footer>
+    <footer class="foot">v1.5.0 · 총괄 관리자 화면 · 이 페이지 주소는 구매자에게 공유하지 마세요. 매장 코드와 이용 상태(이용 중·정지)만 다루며, 매장의 실제 업무 데이터(공지·재고·재무)는 이 화면에서 보이지 않습니다.</footer>
   </section>
 </main>
 
@@ -359,6 +385,27 @@ var A = {
 var DEMO_KEY = 'saas.demo.v1';
 var DEMO_MASTER_KEY = 'demo1234';
 var KEY_STORE = 'saas.master_key';
+var LOCK_KEY = 'saas.locks.v1';      // 잠근 매장 id 목록 (이 브라우저에만 저장, 서버 스키마는 건드리지 않는다)
+
+/* ---------- 잠금 저장소 ---------- */
+function locksLoad() {
+  try {
+    var raw = localStorage.getItem(LOCK_KEY);
+    var o = raw ? JSON.parse(raw) : null;
+    if (o && typeof o === 'object' && !Array.isArray(o)) return o;
+  } catch (e) { }
+  return {};
+}
+function locksSave(o) {
+  try { localStorage.setItem(LOCK_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
+}
+function isLocked(id) { return !!locksLoad()[String(id)]; }
+function setLocked(id, on) {
+  var o = locksLoad();
+  if (on) o[String(id)] = 1; else delete o[String(id)];
+  var ok = locksSave(o);
+  return ok;
+}
 
 /* ---------- util ---------- */
 function $(s, r) { return (r || document).querySelector(s); }
@@ -684,12 +731,17 @@ function renderList() {
     box.innerHTML = rows.map(function (st) {
       var s = statusOf(st);
       var devTxt = (st.devices || 0) + '/' + (st.max_devices || 0);
-      return '<article class="scard' + (st.is_active ? '' : ' off') + '" data-card="' + esc(st.id) + '">' +
+      var lk = isLocked(st.id);
+      var dis = lk ? ' disabled aria-disabled="true"' : '';
+      var lockTitle = '잠금을 켜면 코드·기간·기기 수·정지·삭제를 할 수 없습니다';
+      return '<article class="scard' + (st.is_active ? '' : ' off') + (lk ? ' locked' : '') + '" data-card="' + esc(st.id) + '">' +
         '<div class="scard-h">' +
           '<div class="scard-t"><b>' + esc(st.name) + '</b><span class="code">' + esc(st.code) + '</span></div>' +
+          (lk ? '<span class="badge neutral">잠금</span>' : '') +
           '<span class="badge ' + s.cls + '">' + esc(s.label) + '</span>' +
         '</div>' +
         (st.memo ? '<p class="memo">' + esc(st.memo) + '</p>' : '') +
+        (lk ? '<p class="locknote">잠금 상태입니다. 판매 코드를 보호하려면 잠금을 푼 뒤에 고치세요.</p>' : '') +
         '<div class="scard-meta">' +
           '<span>이용 <b>' + (s.life ? '평생' : lifeLabel(st.expires_at)) + '</b></span>' +
           '<span>동시 접속 <b>' + devTxt + '</b>대</span>' +
@@ -697,14 +749,20 @@ function renderList() {
           '<span>데이터 <b>v' + (st.version || 0) + '</b></span>' +
         '</div>' +
         '<div class="scard-acts">' +
-          '<label class="tgl" title="' + (st.is_active ? '이용 중입니다. 끄면 매장이 모든 기기에서 즉시 정지됩니다' : '정지 상태입니다. 켜면 다시 열립니다') + '">' +
-            '<input type="checkbox" data-toggle="active" data-id="' + esc(st.id) + '"' + (st.is_active ? ' checked' : '') +
+          '<button type="button" class="lockbtn' + (lk ? ' on' : '') + '" data-act="lock" data-id="' + esc(st.id) + '"' +
+            ' aria-pressed="' + (lk ? 'true' : 'false') + '" title="' + lockTitle + '">' +
+            (lk
+              ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.4-2.1"/></svg>잠금 해제'
+              : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>잠금') +
+          '</button>' +
+          '<label class="tgl" title="' + (lk ? '잠금 상태에서는 정지·해제를 할 수 없습니다' : (st.is_active ? '이용 중입니다. 끄면 매장이 모든 기기에서 즉시 정지됩니다' : '정지 상태입니다. 켜면 다시 열립니다')) + '">' +
+            '<input type="checkbox" data-toggle="active" data-id="' + esc(st.id) + '"' + (st.is_active ? ' checked' : '') + dis +
               ' aria-label="' + esc(st.name) + ' 이용 ' + (st.is_active ? '중' : '정지') + '">' +
             '<i aria-hidden="true"></i><b>' + (st.is_active ? '이용 중' : '정지') + '</b></label>' +
-          '<button type="button" class="btn sm ghost" data-act="devices" data-id="' + esc(st.id) + '">기기 수</button>' +
-          (s.life ? '' : '<button type="button" class="btn sm ghost" data-act="expiry" data-id="' + esc(st.id) + '">기간 지정</button>') +
+          '<button type="button" class="btn sm ghost" data-act="devices" data-id="' + esc(st.id) + '"' + dis + '>기기 수</button>' +
+          (s.life ? '' : '<button type="button" class="btn sm ghost" data-act="expiry" data-id="' + esc(st.id) + '"' + dis + '>기간 지정</button>') +
           '<button type="button" class="btn sm ghost" data-act="copy" data-id="' + esc(st.id) + '">코드 복사</button>' +
-          (st.is_active ? '' : '<button type="button" class="btn sm danger" data-act="del" data-id="' + esc(st.id) + '">삭제</button>') +
+          (st.is_active ? '' : '<button type="button" class="btn sm danger" data-act="del" data-id="' + esc(st.id) + '"' + dis + '>삭제</button>') +
         '</div>' +
       '</article>';
     }).join('');
@@ -712,9 +770,10 @@ function renderList() {
   var hint = $('#listHint');
   if (hint) {
     hint.hidden = false;
-    hint.innerHTML = A.mode === 'demo'
+    hint.innerHTML = (A.mode === 'demo'
       ? '데모 모드: 여기서 발급·연장·정지한 내용이 <b>이 브라우저의 index.html 데모</b>에 그대로 적용됩니다. (샘플 코드 <code>SAMPLE-01</code>)'
-      : '코드를 바꿔야 하면 매장 사장님이 index.html → 관리자 전용 → 매장 코드에서 직접 재발급할 수 있습니다.';
+      : '코드를 바꿔야 하면 매장 사장님이 index.html → 관리자 전용 → 매장 코드에서 직접 재발급할 수 있습니다.') +
+      ' 잠금 상태는 <b>이 브라우저에만</b> 저장됩니다.';
   }
 }
 
@@ -818,22 +877,30 @@ function findStore(id) {
   return A.stores.filter(function (s) { return String(s.id) === String(id); })[0] || null;
 }
 
+/* 잠긴 매장은 바꾸는 동작을 막는다(버튼 disabled + 여기서 한 번 더 확인). */
+function lockBlock(id) {
+  if (!isLocked(id)) return false;
+  toast('잠긴 매장입니다. 먼저 잠금을 해제하세요');
+  return true;
+}
+
 function actExtend(id, days) {
   var st = findStore(id);
-  if (!st) return;
+  if (!st || lockBlock(id)) return;
   rpc('master_extend', { p_key: A.key, p_id: id, p_days: days }).then(function (res) {
     if (res && res.ok) { toast('만료일을 ' + days + '일 늘렸습니다'); loadList(true); }
     else toast('연장하지 못했습니다');
   }).catch(function () { toast('서버에 연결하지 못했습니다'); });
 }
 function actResume(id) {
+  if (lockBlock(id)) { renderList(); return; }
   rpc('master_set_active', { p_key: A.key, p_id: id, p_active: true }).then(function (res) {
     if (res && res.ok) { toast('정지를 풀었습니다'); loadList(true); } else toast('해제하지 못했습니다');
   }).catch(function () { toast('서버에 연결하지 못했습니다'); });
 }
 function modalSuspend(id) {
   var st = findStore(id);
-  if (!st) return;
+  if (!st || lockBlock(id)) return;
   openModal(
     '<h2 id="modalTitle">매장 정지</h2>' +
     '<p><b>' + esc(st.name) + '</b> (' + esc(st.code) + ') 매장을 정지하면 <b>모든 기기에서 즉시 열리지 않습니다</b>. 미납·무단 공유를 멈출 때 쓰세요. 언제든 [정지 해제]로 되돌릴 수 있습니다.</p>' +
@@ -843,7 +910,7 @@ function modalSuspend(id) {
 }
 function modalExpiry(id) {
   var st = findStore(id);
-  if (!st) return;
+  if (!st || lockBlock(id)) return;
   openModal(
     '<h2 id="modalTitle">만료일 직접 지정</h2>' +
     '<p>지금 만료일은 <b>' + lifeLabel(st.expires_at) + '</b> 입니다. <b>1회 결제는 평생 사용</b>이 기본이니, 기존 기간제 매장이면 아래 <b>[평생 사용으로]</b>를 누르세요.</p>' +
@@ -858,7 +925,7 @@ function modalExpiry(id) {
 /* 매장 삭제 — 실수 방지를 위해 정지된 매장에만 열린다. 이름·코드를 한 번 더 보여 주고 확인받는다. */
 function modalDelete(id) {
   var st = findStore(id);
-  if (!st) return;
+  if (!st || lockBlock(id)) return;
   if (st.is_active) { toast('이용 중인 매장은 삭제할 수 없습니다. 먼저 정지해 주세요'); return; }
   openModal(
     '<h2 id="modalTitle">매장 삭제</h2>' +
@@ -922,7 +989,7 @@ function modalChangeKey() {
 }
 function modalDevices(id) {
   var st = findStore(id);
-  if (!st) return;
+  if (!st || lockBlock(id)) return;
   openModal(
     '<h2 id="modalTitle">최대 접속 기기 수</h2>' +
     '<p><b>' + esc(st.name) + '</b> 매장이 <b>동시에</b> 접속할 수 있는 기기 수입니다(1~20). 지금 ' + (st.devices || 0) + '대 접속 중입니다.</p>' +
@@ -1198,8 +1265,8 @@ function bulkFinish() {
         '</select></div>' +
       '<textarea id="bulkOut" class="bulk-out" readonly rows="6" aria-label="발급한 매장 코드 목록"></textarea>' +
       '<div class="bulk-acts">' +
-        '<button type="button" class="btn sm" data-act="bulk-copy">📋 코드 목록 복사</button>' +
-        '<button type="button" class="btn sm" data-act="bulk-csv">⬇ CSV 다운로드 (UTF-8 BOM)</button>' +
+        '<button type="button" class="btn sm" data-act="bulk-copy">코드 목록 복사</button>' +
+        '<button type="button" class="btn sm" data-act="bulk-csv">CSV 다운로드 (UTF-8 BOM)</button>' +
         '<button type="button" class="btn sm ghost" data-act="bulk-setup">설정 바꾸기</button>' +
       '</div>';
     bulkRenderOut();
@@ -1237,6 +1304,13 @@ function onClick(e) {
   var act = el.getAttribute('data-act');
   var id = el.getAttribute('data-id');
   if (act === 'modal-close') { closeModal(); return; }
+  if (act === 'lock') {
+    var nowLock = !isLocked(id);
+    if (!setLocked(id, nowLock)) { toast('잠금 상태를 저장하지 못했습니다'); return; }
+    renderList();
+    toast(nowLock ? '매장을 잠갔습니다 · 수정·정지·삭제가 잠깁니다' : '잠금을 풀었습니다');
+    return;
+  }
   if (act === 'change-key') { modalChangeKey(); return; }
   if (act === 'extend') { actExtend(id, parseInt(el.getAttribute('data-days'), 10) || 30); return; }
   if (act === 'expiry') { modalExpiry(id); return; }
@@ -1245,6 +1319,7 @@ function onClick(e) {
   if (act === 'resume') { actResume(id); return; }
   if (act === 'del') { modalDelete(id); return; }
   if (act === 'do-life') {
+    if (lockBlock(id)) { closeModal(); return; }
     var errL = $('[data-err]');
     el.disabled = true; el.textContent = '저장 중…';
     rpc('master_set_expiry', { p_key: A.key, p_id: id, p_until: LIFE_ISO }).then(function (res) {
@@ -1254,6 +1329,7 @@ function onClick(e) {
     return;
   }
   if (act === 'do-delete') {
+    if (lockBlock(id)) { closeModal(); return; }
     var errD = $('[data-err]');
     el.disabled = true; el.textContent = '삭제 중…';
     rpc('master_delete_store', { p_key: A.key, p_id: id }).then(function (res) {
@@ -1300,6 +1376,7 @@ function onClick(e) {
     return;
   }
   if (act === 'do-suspend') {
+    if (lockBlock(id)) { closeModal(); return; }
     rpc('master_set_active', { p_key: A.key, p_id: id, p_active: false }).then(function (res) {
       closeModal();
       if (res && res.ok) { toast('매장을 정지했습니다'); loadList(true); } else toast('정지하지 못했습니다');
@@ -1307,6 +1384,7 @@ function onClick(e) {
     return;
   }
   if (act === 'do-expiry') {
+    if (lockBlock(id)) { closeModal(); return; }
     var v = $('#until').value;
     var err = $('[data-err]');
     if (!v) { err.textContent = '날짜를 고르세요.'; return; }
@@ -1318,6 +1396,7 @@ function onClick(e) {
     return;
   }
   if (act === 'do-devices') {
+    if (lockBlock(id)) { closeModal(); return; }
     var n = parseInt($('#maxd').value || '0', 10);
     var err2 = $('[data-err]');
     if (!(n >= 1 && n <= 20)) { err2.textContent = '1~20 사이로 넣으세요.'; return; }
@@ -1340,6 +1419,7 @@ function boot() {
       var tid = t.getAttribute('data-id');
       var wantOn = !!t.checked;
       renderList();                       // 체크 표시를 실제 상태로 먼저 되돌리고 확인 절차를 거친다
+      if (lockBlock(tid)) return;
       if (wantOn) actResume(tid); else modalSuspend(tid);
     }
   });
@@ -1381,6 +1461,9 @@ window.__ADMIN = {
   demo: function () { return demoLoad(); },
   load: function () { return loadList(false); },
   bulk: function () { return { busy: BULK.busy, total: BULK.total, done: BULK.done, fail: BULK.fail, dev: BULK.dev, plan: BULK.plan, rows: BULK.rows.slice() }; },
+  locks: function () { return locksLoad(); },
+  locked: function (id) { return isLocked(id); },
+  setLock: function (id, on) { var ok = setLocked(id, on); renderList(); return ok; },
   bulkCsv: function () { return bulkCsv(); },
   bulkText: function (fmt) { return bulkText(fmt || 'code'); }
 };
