@@ -4,12 +4,19 @@
         SUPABASE_URL / SUPABASE_ANON_KEY 만 바꾸면 됩니다.
         자세한 순서는 같은 폴더의 SETUP_GUIDE.md 를 보세요.
 
+     v1.5.2 (2026-12-11) 정리
+       · 목업 흔적(구매처(가상)·샘플 거래처·직원 A/B/C) 제거, 데모 안내는 체험 모드에서만
+       · 개발자 용어(Supabase 연결·필터 알약·토글·총괄 관리자·BEP 단독)를 매장 실무 말로 순화
+       · 일일 초기화: 직원 화면에서 빼고 매장 설정(관리자)으로 옮김 — 누르면 확인 모달
+       · 급여 주휴 배지 즉시 갱신 · 보건증 미래 검사일 '미도래' 표시 · 재고 기록 날짜 안내
+       · 말머리 이름은 손을 뗄 때(blur·Enter) 한 번만 저장 · 보조 글자 대비 WCAG AA 확보
+       · 하단 탭 폭을 본문에 맞춤 · 버전 표기 v1.5.2 통일
      v1.5.1 (2026-12-11) 색감
        · v1.5.0 의 화면 구조·기능·문구·1px 테두리·3px 진행률 바는 그대로 두고
          색만 v1.4.6 의 따뜻한 베이지 팔레트로 되돌림
          (바탕 #faf7f2 · 카드 흰색 · 크림 입력칸 #fff8e1 · 갈색 포인트 #4a3428)
        · 하단 탭에서 선택된 탭의 둥근 베이지 배경 박스, 휴무표 근무일 칩 색도 v1.4.6 그대로 복원
-       · 이모지 0개 · 제목 형광 밑줄 없음 · 유료 코드 잠금(master-admin) 유지
+       · 이모지 0개 · 제목 크림색 밑줄(v1.4.6) 유지 · 유료 코드 잠금(master-admin) 유지
      v1.5.0 (2026-12-11) 디자인
        · 화면 전체를 무채색(화이트·라이트그레이) 바탕 + 1px 구분선으로 정리하고,
          포인트 컬러는 차분한 슬레이트 블루 하나만 사용
@@ -70,14 +77,14 @@ var SUPABASE_ANON_KEY = 'sb_publishable_xWm25epYQLHSvbeNSZq15w_K9AYxOBp';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>매장 통합 관리 | 매장 코드로 여는 공유판</title>
-<meta name="description" content="매장 통합 관리 시트 공유판. 총괄 관리자가 발급한 매장 코드를 넣으면 직원·매니저·사장님 기기가 공지·휴무·작업·발주·재고를 함께 씁니다. 사장님 재무 데이터는 PIN으로 암호화되어 암호문 그대로 동기화됩니다.">
+<meta name="description" content="매장 통합 관리 웹툴. 매장 코드를 넣으면 직원·매니저·사장님 기기가 공지·휴무·작업·발주·재고를 함께 씁니다. 사장님 재무 데이터는 PIN으로 암호화되어 암호문 그대로 동기화됩니다.">
 <meta name="theme-color" content="#faf7f2">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%234a3428'/%3E%3Ctext x='50' y='66' font-size='44' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-weight='600'%3EM%3C/text%3E%3C/svg%3E">
 <style>
 :root{
   /* v1.5.1 — v1.4.6 따뜻한 베이지 팔레트. 테두리 1px·얕은 그림자(v1.5.0)는 그대로. */
-  --bg:#faf7f2; --card:#ffffff; --ink:#2c241c; --ink2:#6f6053; --ink3:#8a7b6c;
+  --bg:#faf7f2; --card:#ffffff; --ink:#2c241c; --ink2:#6f6053; --ink3:#756657;
   --line:#e8dfd2; --line2:#f2ece2; --accent:#4a3428; --accent2:#8c6b4f;
   --soft:#f6efe4; --cream:#efe6d8; --in:#fff8e1; --in-line:#e5d3a0;
   --tint:#fffdf5;
@@ -310,6 +317,9 @@ footer.foot{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 30px
   .tabs button{font-size:12px;padding:9px 4px}
   .trow{grid-template-columns:1fr 1fr!important;gap:9px 10px}
   .rec-row{grid-template-columns:1fr 78px 66px}
+  /* 좁은 화면: 품목 이름과 단위가 한 줄에 안 들어가면 단위를 아래 줄로 내려 이름이 잘리지 않게 한다 */
+  .rec-row .nm{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+  .rec-row .nm small{display:block;margin-left:0}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
@@ -432,7 +442,9 @@ footer.foot{border-top:1px solid var(--line);margin-top:26px;padding:16px 0 30px
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,255,.97);
   -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-top:1px solid var(--line);
   padding-bottom:env(safe-area-inset-bottom)}
-.tabbar-in{max-width:1180px;margin:0 auto;display:flex;gap:2px;padding:6px 8px}
+.tabbar-in{max-width:1180px;margin:0 auto;display:flex;gap:2px;padding:6px 16px;justify-content:center}
+@media(min-width:881px){.tabbtn{flex:1 1 0;max-width:200px}}
+@media(max-width:420px){.tabbar-in{padding:6px 12px}}
 .tabbtn{flex:1;min-width:0;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;
   gap:3px;padding:6px 2px 5px;border-radius:8px;color:var(--ink3);font-size:11px;font-weight:600;cursor:pointer;line-height:1.2}
 .tabbtn.on svg{stroke:var(--accent)}
@@ -508,12 +520,19 @@ body.in-app.no-tabs main{padding-bottom:28px}
 @media(max-width:360px){.orow{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px}.step input{width:46px}.sbtn{width:32px}}
 
 /* ---------- 재고조사 ---------- */
+.stock-stale{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid var(--in-line);background:var(--warnbg);
+  border-radius:8px;padding:9px 11px;font-size:12.5px;color:var(--warn);margin:0 0 12px;line-height:1.5}
+.stock-stale b{color:inherit}
+.stock-stale .btn{margin-left:auto;color:var(--accent);background:var(--card);border-color:var(--in-line)}
 .t-stock .trow{grid-template-columns:minmax(150px,1fr) 118px minmax(180px,1.45fr)}
 /* 현재고·메모 입력칸: 데스크톱에서도 한 단계 작게 */
 .t-stock .cell.num input[type=number]{padding:4px 8px;line-height:1.35;height:28px}
 .t-stock .cell.span2 input,.t-stock .cell.span2 textarea{padding:4px 8px}
 .t-ing .trow{grid-template-columns:minmax(120px,1.35fr) minmax(96px,1fr) 66px 96px 46px 62px 84px}
 .cell.vendor{font-size:12.5px;color:var(--ink3);font-weight:600;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cell.vendor input{width:100%;min-width:0;border:1px solid transparent;background:transparent;border-radius:6px;
+  padding:3px 6px;font:inherit;font-size:12.5px;color:var(--ink3);font-weight:600}
+.cell.vendor input:focus{outline:none;border-color:var(--accent2);background:var(--in);color:var(--ink)}
 .cell input.memo-in{text-align:left}
 /* 메모: 비어 있으면 현재고 칸과 똑같은 아담한 네모(데스크톱 118px·모바일 68px, 같은 높이),
    포커스하거나 값이 있으면 칸 전체 폭으로 넓어지고 줄이 넘치면 아래로 자동 확장 (autoSizeMemo) */
@@ -634,7 +653,6 @@ body.in-app.no-tabs main{padding-bottom:28px}
 @media(max-width:880px){
   .trow .cell.num input[type=number]{max-width:124px}
   .trow .cell.name .code{font-size:11px}
-  .cell.vendor{display:none}
 }
 
 /* 재고조사 모바일: 품목명은 첫 줄, 현재고·메모는 둘째 줄에 나란히 (라벨 글자 바로 옆 68px 네모) */
@@ -656,7 +674,9 @@ body.in-app.no-tabs main{padding-bottom:28px}
 
 .unitline{display:none}
 @media(max-width:880px){
-  .t-ing .cell.vendor,.t-ing .cell.ng-buy,.t-ing .cell.ng-use{display:none}
+  .t-ing .cell.ng-buy,.t-ing .cell.ng-use{display:none}
+  .t-ing .cell.vendor{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px}
+  .t-ing .cell.vendor input{width:100%;font-size:13.5px;padding:6px 8px;border-color:var(--line);background:var(--in)}
   .unitline{display:inline;font-size:10.5px;font-weight:700;color:var(--ink3);margin-left:6px}
   /* 라벨은 입력칸 위에 두고 입력칸은 칸 폭을 다 쓴다 — 좁은 폰에서 32000 같은 금액이 잘리지 않게 */
   .t-ing .cell.num,.t-ing .cell.ng-per{flex-direction:column;align-items:stretch;gap:3px}
@@ -827,7 +847,7 @@ body.gate-on .topbar,body.gate-on .tabbar,body.gate-on .subbar,body.gate-on #mai
 :root{color-scheme:light}
 select{color-scheme:light;color:var(--ink)}
 select option,select optgroup{color-scheme:light;background-color:#ffffff;color:#2c241c}
-select option:disabled{color:#8a7b6c}
+select option:disabled{color:#756657}
 /* 모달 안에서 단독으로 쓰는 select (예: PIN 변경 대상) 은 입력칸과 같은 모양으로 */
 .modal-card .field > select{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);
   border-radius:8px;padding:10px 11px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
@@ -836,7 +856,7 @@ select option:disabled{color:#8a7b6c}
   select,input,textarea{color-scheme:light}
   select{background-color:var(--card);color:var(--ink)}
   select option,select optgroup{background-color:#ffffff;color:#2c241c}
-  select option:disabled{color:#8a7b6c}
+  select option:disabled{color:#756657}
 }
 /* 다크 테마를 클래스/속성으로 켜는 경우(html[data-theme=dark] · body[data-theme=dark] · .theme-dark) */
 html[data-theme="dark"] select,body[data-theme="dark"] select,.theme-dark select{background-color:#2a231d;color:#f5eee4;border-color:#4a3f35}
@@ -860,7 +880,7 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
       </div>
     </div>
     <h2 class="gate-h">매장 코드를 입력하세요</h2>
-    <p class="gate-lead">총괄 관리자에게 받은 <b>매장 접속 코드</b>를 넣으면 공지·휴무·작업·발주·재고 화면이 열립니다. 같은 코드를 쓰는 기기끼리 <b>실시간으로 함께</b> 씁니다.</p>
+    <p class="gate-lead">판매처에서 받은 <b>매장 코드</b>를 넣으면 공지·휴무·작업·발주·재고 화면이 열립니다. 같은 코드를 쓰는 기기끼리 <b>실시간으로 함께</b> 씁니다.</p>
     <form id="gateForm" novalidate>
       <label class="sr-only" for="gateCode">매장 접속 코드</label>
       <input id="gateCode" class="gate-input" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="SAMPLE-01" aria-describedby="gateMsg">
@@ -874,7 +894,7 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
       <p class="gate-trial-note">코드 없이 둘러보기 · <b>저장되지 않습니다</b>(새로고침하면 처음 상태로 돌아갑니다). 코드 칸에 <b>DEMO</b>를 넣어도 열립니다.</p>
     </div>
     <div class="gate-demo" id="gateDemo" hidden>
-      <p class="gate-demo-h"><b>데모 체험</b> · Supabase 키를 넣지 않아 이 브라우저 안에서만 도는 모드입니다. 아래 샘플 코드로 열 수 있습니다.</p>
+      <p class="gate-demo-h"><b>데모 체험</b> · 클라우드 연결 없이 이 브라우저 안에서만 도는 모드입니다. 아래 샘플 코드로 열 수 있습니다.</p>
       <button type="button" class="chipbtn" data-gate="fill-sample">샘플 코드 <b>SAMPLE-01</b> 넣기</button>
       <details class="gate-sim">
         <summary>데모 시뮬레이션 (만료 · 정지 · 기기 초과 · 코드 재발급)</summary>
@@ -890,7 +910,7 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
         </div>
       </details>
     </div>
-    <p class="gate-foot" id="gateFoot">데모 모드에서는 <b>같은 브라우저·같은 주소</b>에서만 데이터가 공유됩니다. Supabase 두 줄을 채우면 직원·매니저·사장님 폰끼리 공유가 켜집니다.</p>
+    <p class="gate-foot" id="gateFoot">데모 모드에서는 <b>같은 브라우저·같은 주소</b>에서만 데이터가 공유됩니다. 클라우드 연결을 켜면 직원·매니저·사장님 폰끼리 공유됩니다.</p>
   </div>
 </div>
 
@@ -898,7 +918,7 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
   <div class="wrap topbar-in">
     <div class="brand">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5L5.6 4h12.8L20 9.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M4 9.5c0 1.4 1.1 2.5 2.5 2.5S9 10.9 9 9.5c0 1.4 1.1 2.5 2.5 2.5S14 10.9 14 9.5c0 1.4 1.1 2.5 2.5 2.5S19 10.9 19 9.5"/><path d="M9.5 20v-4.5h4V20"/></svg>
-      <span id="brandName">샘플 카페<small>매장 통합 관리 시트</small></span>
+      <span id="brandName">샘플 카페<small>매장 통합 관리</small></span>
     </div>
     <div class="top-right">
       <button type="button" class="sync-badge demo" id="syncBadge" data-act="sync-badge" aria-label="동기화 상태" title="동기화 상태">데모 공유</button>
@@ -924,7 +944,7 @@ body[data-theme="dark"] select option,body[data-theme="dark"] select optgroup,
    100% 가상 데이터 · 외부 네트워크 요청 없음
    ============================================================ */
 var SALT = 'sample-cafe-2026';
-var OWNER_BLOB = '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';
+var OWNER_BLOB = 'w8JJ97ShZGz3wzGIje0fBlh5RXtwFmyjZXlR8MpzbMrnXLCcUMBGsyuo8mqXjQQGo7C27giTVutoHucePJ9qjRS5RRXGJ0fq6By1WP5JMyIA+A1uR/W+aqJcVUmcdMqk4lsTlQ7HWChFXZrFBqQFvrbWn5V025HevFGATe0xREaHZhI0z4kW09UgVCUP8a/AKCKHnZFInzE8SqmB7pnZgHrcwuJjqbCR+7SvbBGlJLejVgvzHhNGKjlG06azqFAGlbiNcNgJfUnZIm/cMbg1hVNCO1ioqtsgfDnLLPDPhJo9o4jWPIFkNT2SjAc1yoWTMBcQcrbsKzneKWvCeIRC5OEcWBvM2c3vMxHW91/D66mmBdLOeOSWwxiNY3qrgLPK0BNaCpCk7fuNheBqO0Cs3JacdCGX7Gvve5FtSRpk2fDYwgeJbxijTvMwPxOQczSomG4G7AXSbBwJJ36wuNTHucWuO034FeKLhEaod13vJD5c1u2bgWV46DazuQFgD8EcIqBiJNR+SwKRrVsAiy2agWnv1dlR9/o5mdada5Hq9K0WLoyhoH5L9YQisUN3cNNnl1CVKFbXZmxxJvnqPOEekdPrz47srJFY0xlNcUbgX6M2mSQ1q8JTd/rmj0uQaJ4Glj4XkY+D7Ht+Mza/BYgXux9Ywx4iCvB0MtKJtF7MK5lt5c3KkiG8ljyLSUODd23oVtuxLBn6V4uNcr2rjHBAHZDYXFoti8U/P0aX9N2DdFes6SDm2ls5lSoG3oe80aB0wykGB3cYASbz4PAz6ImgoI7hQtrv/BcOlELlh2lJNYDTnsGNU0FKfB5Iks3uVDdG2pt6elBJ2lCbAabu1p162NvHypCK456L7n1jtYHuUmEEtqrOicCP+97xomPwSXX80C1+7mur4j7gDbnTSm08rn1mWbn+8MJaw+qdBh3+wvk3HeywfzVYq1/OEOdOBn/qEyvIxDQktWGwm+fuh3rwG2SuycxTgmt7xeYtF4apMH1qPRTD1sHAk4UoUhkJoZOxR2jSIckJM4eWR+/70RffbdpjUvsW9/6I/7xcfZ+GJq6TVVAZBXih7CKw8cOaMRflctQvXY8hFss5IrDWX5ZlX1FGJ9tLl0NMuJazweFak6g0ctiijoHUGP1V8kQF+W4LlPA4yKJq24DUIOFb/3ll71vgdUugfDjdrR+p+z1Pt5KAF3EFgKTgLqGADiEIKFFZjC/4/67PZizei6a0dEwToNdDETZr3Q6JJpwSlYkKm21qibyoA+5wxBTzKyOMIy+cRSt+OcX+7KqwVDCtTER/ta4VjAtPHb2cLYU5Ol+lGC2BhpegVY+W89ZpehV3hbUKJarIJc7yI4XIs71Vtpzsq9dPVR9SfOr7CEbOBuesgCg4sQLIXdON6g4EfUFUtPqLjylGYkip57pZQhBoqfx+FV7zdM0taqrNIubGtVsVXDH2xO4A/SGUAAyidVy7hLU19q76iLT3ICDhTS22bbVzFvo0vd1glDdJcy9sYdnGM4Sd19hjz6TsXpLJk4LaEvw+ymMjHnjHY2BqMA1kdMRZSb1hnu4uSMbKEYjFJz9mT12YAG0t+syfE+IxOs0OdkRT6mk0MFx0mFa90YLpE0OLFAbAfSCsW1qiKrbeOStwv+UEw1kZb3kTPBxsXB24ZwaujNkM5C/iyM6X0ImimqLFpcGakDBUazbkY4mAyMJPjRtm9o9uLuA/eJHvlKqvYA5tw91P8u0iYRlQp4oXkc76XNP0x+I4bJ39Nwkb5k7d7EaZeR0EuFSIUASDY/ejjBXiVcO0Q120Ab2XEPivipry3vsiB3ZeEXl5cK1j3dT9MW1oHLtMUh7nk3feAEdYQPP6owd1PxuaGFtmO1SC7IlQd8p6l2Xh1hEi+N/9DFMDbKBJNPoKJcBR5k2gwq6ypnSj7UsJWPhk1kz2FmPtBoEOSiFBc6E6UPsTQhqdFEL2HPUa2hbwW0Ik2jmAS1hf82zXYmRhjHMOtucdrMK+86o9rViKEqUFqUHDxN3rzWE91wHemtbww9GOY36TGyGoEYCt2B8vAc/d4xtAzKYbFGLn/ZxjKwe7jbGaA8hMmB4DELGzHOdFGejoP/xK6Vm+s4kh4cl1OCBg0/RqHkDHW6T+ggJDm2f/grjEyNLHNQaZttsvUQs6try22M7kJC9SsTPfYWaW+koh0xrCLB9TLcijskvDVEs37PIZYZVYz26OTIOwAc8h2kpgWX8H612dW8I2IbIy6uZC9ydcG3MZL5dEPTj4LXMsgZ40Se352JhO0l8GmyYd1McDvLDmnoR36lEHOvWbAkS62ora1ah/mcVrk3A9GZK9rhoSAPzhG/LATfzbGzx8I82NZI+T/vha6Xg/SlswtJS/fMReK4tZqx1tbkB3UTn4hz87rO6Pz4QMELq9L7ZFxc/MduTCF9S/9pbbKZ5LAuV0TC0H+/P4i876QKyFDJ+3187B7bLSzxq+5k0SonArD9wnUdubb7Bjk5Yd0ZEE+Jm/s/vuT1WCvqLIUV0Jp1Oo3s+KRai8LwSzhkSzc7vXP3dFVpVNtgZZB2+OUmGMvYJ4lGrFfAk8JjncT4dXqKMBP1BrPT8SAIHMn6JQ/BzY7oXQ2fOozw1DCK/x2ClcTxr/LsF/7akhxAjrgflx9qtmcYEA+M9L3cv68hux7Vt5WT9daZhLvYtUE0XSoblnpTotonT7qvd8eQbm/OAw63a+JyAZwuJdHSebSWupAt7eAs1rMzlMeGc+AX8ttUA6WsUcxOxUJB308noSfrW/HqOmLleueSO0Lt9KIAvKEVrWd/adXSpE4gznmLj1uMAako1zlvvsaJBXa+YCOfqFSwDAfcY8hkPKFTSNMOnmsD3w+FZ0ticcy97nKmkge35+QAGLcHXKGhvwQUP2HH3KQfV8XUzmYLbgZk840KwQ/B7uU6PsN3ZkbNt0MayIyl+9bOXJJe1BoPlX7FtNZy/s06O5wFzThu3raWiKrajtYavqefnto+IPkW+VzsEBGZ6D1+ifl8uPdEYsbhw8O1pKEanBWtq30QtdWWCHruabAOvK2cpMcNJ3hO0g88YiTFQnpTivdUA3/EbTwDoMph6XpF+UwMWuhcEllzsSneg56T5x1XDgDcS0aki3yxXh0c2ePB4bXlq7orJ0YnPwcPatUd5x82dcIyHkcytOF3RnkT9p7Dt0OwNm3g/qP518sz33ksA0SuNXIY9AIj/PteVBe6ipnqUBfPwOcJ/JffAQMPJJFKoelu0MbZx5a3n8EN1K3rh4cyCkZQs/JageFPnTFg1MYm60gYi+PcVUN2HnJlP6FygPlQxA7kGZmIIHuOX/Vomh4gh7TKPBf4ir3eGt7Q2M6V/1jzCd56ASwE762ZH95msYlUL2tTtyOFOd7ZIhYA2WIHRlicUh1omwT4DgtCRhc0AUWFbxc3wRzFluUBOgANmsn5mjvELZyqIVFb/CrvWbTZrmugE0rcbJ6mS+PxxPO9uTQKcDKlF5TDAeAWD+DSBXbPvL4/kUwxC6nMVFXSCQC1F0VvoGaCabwZz3CgQesYz7KOpUNyqcL/wrzvK1xv/9oktUGzAtz3InKyM1xxQjImWBrGmD3mFXSoLfKqLbexn/I1qvL4Hu+AiRwdjlygyCcYxlwI5NJh+ZG5jq8EN/nXgJaVoFzZ1bKheI5XQBbw52+yqvJfev1mvMLQMpT7zReFA3NVjkvAIvXr9ZWytM8umC1RfW84RbwjhjJt9S+nCZLk3rBuTwlvfcrozo95lJfk2tujEYi8qhbvmsErT7q/V+ubyBfmQ5UP+IQbyqUsoJ8aB7rtULqy8VgT4x9Jv1m2ab0FvvBuNq7c3qdb8HXyveGTbl29JGIu2mdBCf4mLjWiyF5nnG+iF1XhmfUIxP8OjIH1mmzoUuiTRIWLoCyKaJe92VkOwllZBvK2rAjRYiP+yI8P7zUEpWEmM7hmhsCrqe/JDIacXlGvm1twjKJ4OhHJnBAOndoH3jguFxG0HOFRFVkxLFbg4ksEJhHR9Hy6++ROiPP6V3aNEX+ObMPVzrOSILZUz4D2E6W+asa2afXUR0B0bUWNJlvKzh7UtleghzcbQAu3nNigl6COYAg7WFYcC6eO4KwR1KTcC0qYE3GU7qWXIvhqGawIgnUHINR+Khvb5yRyfSPurj12iQYAiRNbcD8bPi5Iajp2ZZuNiOO4zzukHBUxB/pEmtjOtuV1dgJsGAKFaFLxMeDyRClZpfHkqDzDLdQL5CzMKEb4cmnap/TRZLl2h+TmrFNT6tz5+cXyMoWInBJDe++LK66ilzQ1lQhiJN3daJ6pk1UB71ABO95Ims0sZbNp0qgMZ5q9h/nYjfy4qOH+dWbNFo5gkAm1hn5BbJS2qxZv3fLa5EP+BN3EhmngxC0EWni+z66THY9hnwqEFe9FZoWuDWO1DDRjLCSutp+FelTvHlhvYwzeRmPokHy7zGYefeSZMZ0sGSWqOC5eG7+uyr90088Ebr58K3P90mwj1hnO8ZqGlqeJb+vhz3FpZ+OuSl7tZ09908aiBN6pqBKWqNxHAVa77xQg8/BBPudqnfClEnMqsPfGYienUysbAGkCaWsfTDiOV+2aUuivWV+WNiA/WzTg+YjHu2q+sm9vWuimuA3MwtKJynJVxejzeSJYx2MYR/6VfGJ8jbik0FclA0gxi6MMudYSCuNd7CJjeqWOJ2BEZf8uZVslzvAdkumb2ANdWnxUwQSpOn2DxptYR84+abp0rPtdbIflP+gSUxKiQfcOE9Uc2+s5J1ltkEqp83Udb2kqJMvXidEiq3IwHR5E1+7G0bgIZNBmXQ0eO+TU3ll+NhJ4I6LhHjBLRJOCUW1hpBdxVyVEYTQblJqfnSGOF7VSiUZVOOw6xUE2kIzCk9qFeh5Zvthdqal2q/VQPweU6CDrFlX3xwbce8nP7OPlsmXoxC87KJiaOqTwnyuS1MH2b9KdyNxzECEcmYNzwb76q8DF70MvH3y+m/p4VjoBE6hDMrH34o2ybIzQp6IP/2jC8m2g2/kSNi1hrp448A93pRNXIqKjkFLT4eEljgrgNqNdVZ6idYhxvi4ZBa8c+8IjdvaDyG5pk0x/bMVtQ1r3mFEgAdf+/SXPuuj1If064rolwVqVzNcjcg9+DARY7W4CPpgrnFQ2CTjLWzEPWU7CM0MrHw2YClJlH2MymoHvX/OPt1BXIHheRqdDUYRnyo9b5A1NIOP4Qd/PliudjZvt+HfuSPLT620A==';
 /* 관리자 잠금 상태에서 '확인이 필요한 보건증이 있는지'만 담는 최소 신호(이름·날짜 없음).
    빌드 시점 기본값이며, PIN 해제 후 수정할 때마다 다시 계산해 localStorage에 저장한다. */
 var HEALTH_ALERT_SEED = true;
@@ -1224,21 +1244,21 @@ var HOLIDAY_SEED = {
   half: { '김민수': [], '이지은': [4], '박서준': [], '최하늘': [6] }
 };
 var TASK_SEED = [
-  { part: '오픈', time: '08:00 – 10:00', items: [
+  { part: '오픈', time: '08:00 ~ 10:00', items: [
     { id: 'o1', text: '셔터 열고 조명·간판 점등' },
     { id: 'o2', text: '에스프레소 머신 예열·역세척' },
     { id: 'o3', text: '원두·우유 잔량 확인' },
     { id: 'o4', text: '쇼케이스 베이커리 진열' },
     { id: 'o5', text: 'POS 시재 확인·영업 시작' }
   ] },
-  { part: '미들', time: '12:00 – 17:00', items: [
+  { part: '미들', time: '12:00 ~ 17:00', items: [
     { id: 'm1', text: '홀 테이블·화장실 정리' },
     { id: 'm2', text: '텀블러·유리컵 소독' },
     { id: 'm3', text: '쓰레기 분리수거' },
     { id: 'm4', text: '냉장 온도 기록' },
     { id: 'm5', text: '유통기한 라벨 확인' }
   ] },
-  { part: '마감', time: '19:00 – 21:00', items: [
+  { part: '마감', time: '19:00 ~ 21:00', items: [
     { id: 'c1', text: '바·홀 마감 청소' },
     { id: 'c2', text: '머신 그룹헤드 세척' },
     { id: 'c3', text: '남은 베이커리 폐기 처리' },
@@ -1344,7 +1364,7 @@ function normalizeTasks(t) {
 }
 
 /* ---------- 매장 이름(사장님 전용) ----------
-   서버 매장 레코드(name)는 총괄 관리자가 발급할 때 정해지므로 앱에서 고칠 수 없다.
+   서버 매장 레코드(name)는 코드를 발급할 때 정해지므로 앱에서 고칠 수 없다.
    그래서 사장님이 정한 이름은 store_data 의 'meta' 섹션에 담아 두고,
    화면(상단 브랜드)과 카톡 발주문은 '설정한 이름 → 서버 기본 이름 → 내 매장' 순서로 쓴다. */
 var STORE_NAME_MAX = 20;
@@ -1451,7 +1471,7 @@ var TAB_DEF = {
   ],
   owner: [
     { id: 'cost', label: '원가·마진', icon: 'M4 20V10M9 20V4M14 20v-7M19 20V8' },
-    { id: 'bep', label: 'BEP', icon: 'M4 19h16|M7 19v-6M12 19V8M17 19v-9' },
+    { id: 'bep', label: '손익분기점', icon: 'M4 19h16|M7 19v-6M12 19V8M17 19v-9' },
     { id: 'wage', label: '알바 급여', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z|M4 21c0-4 4-6 8-6s8 2 8 6' },
     { id: 'health', label: '보건증', icon: 'M9 4h6v2h2v15H7V6h2V4z|M9 12h6M9 16h4' },
     { id: 'setting', label: '매장 설정', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z|M19.5 12c0 .5-.05.98-.14 1.44l1.72 1.24-1.7 2.94-2.02-.74a7.6 7.6 0 0 1-2.48 1.44l-.36 2.12h-3.4l-.36-2.12a7.6 7.6 0 0 1-2.48-1.44l-2.02.74-1.7-2.94 1.72-1.24a7.7 7.7 0 0 1 0-2.88L4.56 9.32l1.7-2.94 2.02.74A7.6 7.6 0 0 1 10.76 5.7L11.12 3.6h3.4l.36 2.1a7.6 7.6 0 0 1 2.48 1.42l2.02-.74 1.7 2.94-1.72 1.24c.09.46.14.94.14 1.44z' }
@@ -1493,6 +1513,18 @@ function switchTab(id) {
   S.confirmPart = -1;
   render();
   window.scrollTo(0, 0);
+}
+
+/* 새로 추가한 행으로 화면을 옮기고 첫 입력칸에 포커스를 준다(목록 끝에 조용히 생기지 않게). */
+function focusNewRow(sel) {
+  setTimeout(function () {
+    var els = $$(sel);
+    var el = els[els.length - 1];
+    if (!el) return;
+    try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { try { el.scrollIntoView(); } catch (e2) { } }
+    var inp = el.querySelector('input,select,textarea');
+    if (inp) setTimeout(function () { try { inp.focus({ preventScroll: true }); } catch (e) { try { inp.focus(); } catch (e2) { } } }, 120);
+  }, 0);
 }
 
 /* ---------- 토스트 ----------
@@ -1588,7 +1620,7 @@ function renderChrome() {
   tabs.hidden = isManager;
   document.body.classList.add('in-app');
   document.body.classList.toggle('no-tabs', isManager);
-  if (brandSmall) brandSmall.textContent = isOwner ? (isManager ? '관리자 전용 · 매장 설정' : '관리자 전용') : '매장 통합 관리 시트';
+  if (brandSmall) brandSmall.textContent = isOwner ? (isManager ? '관리자 전용 · 매장 설정' : '관리자 전용') : '매장 통합 관리';
   document.body.classList.toggle('owner-mode', isOwner);
 
   if (isOwner) {
@@ -1651,9 +1683,9 @@ function render() {
     else { html = noticeViewHtml(); }
   } catch (err) {
     if (window.console && console.error) console.error(err);
-    html = '<div class="page-head"><h1>화면을 <em>열지 못했</em>습니다</h1>' +
-      '<p class="lead">저장된 내용 일부를 읽지 못해 이 화면을 그리지 못했습니다. 잠시 뒤 다시 눌러 보세요.</p></div>' +
-      '<div class="card"><p class="note">계속되면 <b>관리자 전용 → 백업</b>에서 저장 파일을 내려받아 보관한 뒤, [다시 시도]를 눌러 주세요.</p>' +
+    html = '<div class="page-head"><h1>화면을 <em>불러오지 못했</em>습니다</h1>' +
+      '<p class="lead">잠시 뒤 [다시 시도]를 눌러 주세요.</p></div>' +
+      '<div class="card"><p class="note">계속되면 <b>매장 설정 → 백업</b>에서 저장 파일을 먼저 내려받아 두세요.</p>' +
       '<div class="toolbar-actions"><button type="button" class="btn primary" data-act="retry">다시 시도</button></div></div>';
     after = null;
   }
@@ -1668,11 +1700,13 @@ function render() {
    ============================================================ */
 
 /* ---------- 공지 & 휴무 ---------- */
+/* 체험(trial)·데모 모드에서만 보여 줄 안내 문구를 가른다(실제 매장에는 목업 설명을 띄우지 않는다). */
+function sampleMode() { return CLOUD.mode === 'trial' || CLOUD.mode === 'demo'; }
 function noticeListHtml() {
   if (!S.notices.length) return '<div class="empty">등록된 공지가 없습니다.</div>';
   return '<div class="notices">' + S.notices.map(function (n) {
     return '<article class="notice-card">' +
-      '<div class="nc-top"><span class="badge neutral">공지</span>' +
+      '<div class="nc-top">' +
         (n.pin ? '<span class="badge warn">중요</span>' : '') +
         '<span class="nc-date">' + esc(n.date || '') + '</span></div>' +
       '<h3>' + esc(n.title) + '</h3>' +
@@ -1724,7 +1758,7 @@ function weekLabel() {
   mon.setDate(d.getDate() - dow);
   var sun = new Date(mon.getTime());
   sun.setDate(mon.getDate() + 6);
-  return (mon.getMonth() + 1) + '/' + mon.getDate() + ' – ' + (sun.getMonth() + 1) + '/' + sun.getDate();
+  return pad2(mon.getMonth() + 1) + '-' + pad2(mon.getDate()) + ' ~ ' + pad2(sun.getMonth() + 1) + '-' + pad2(sun.getDate());
 }
 function noticeViewHtml() {
   var showHoliday = S.holiday.show !== false;
@@ -1740,7 +1774,7 @@ function noticeViewHtml() {
     (showHoliday
       ? '<div class="card"><div class="card-h"><h2>이번 주 직원 휴무표</h2><span class="spacer"></span><span class="sub">' + weekLabel() + '</span></div>' +
         holidayHtml() +
-        '<p class="note">‘출’은 출근, ‘휴’는 휴무, ‘반’은 반차입니다. 직원 이름과 휴무일은 모두 가상 샘플입니다.</p></div>'
+        '<p class="note">‘출’은 출근, ‘휴’는 휴무, ‘반’은 반차입니다.' + (sampleMode() ? ' 이름과 휴무일은 모두 가상 샘플입니다.' : '') + '</p></div>'
       : '');
 }
 
@@ -1834,9 +1868,7 @@ function taskViewHtml() {
     '<h1>오늘의 <em>작업 체크</em></h1>' +
     '<p class="lead">끝난 일은 눌러서 체크하세요. 오늘 날짜로 자동 저장됩니다.</p>' +
     '</div>' + taskSubTabsHtml() + list +
-    '<div class="card"><div class="card-h"><h2>체크리스트 관리</h2><span class="spacer"></span><span class="sub">' + S.tasks.date + '</span></div>' +
-    '<div class="toolbar-actions"><button type="button" class="btn" data-act="task-reset">일일 초기화</button></div>' +
-    '<p class="note">‘일일 초기화’를 누르면 모든 체크가 풀리고 오늘 날짜로 다시 시작합니다. 날짜가 바뀌면 자동으로 풀립니다.</p></div>';
+    '<p class="note">체크는 오늘 날짜로 저장됩니다. 날짜가 바뀌면 자동으로 새로 시작하고, 관리자는 <b>매장 설정 → 작업</b>에서 오늘 체크를 모두 풀 수 있습니다.</p>';
 }
 
 function refreshTaskParts() {
@@ -2065,6 +2097,9 @@ function stockInputCount() {
 function stockViewHtml() {
   var k = stockInputCount();
   var f = filterState('stock');
+  var today = todayKey();
+  var dk = stockDateKey();
+  var stale = dk !== today;   // 어제 적던 기록이 남아 있으면 오늘 날짜로 바꾸라고 알린다
   var head = '<div class="trow thead" role="row">' +
     ['품목', '현재고', '메모'].map(function (t) { return '<div class="cell" role="columnheader">' + t + '</div>'; }).join('') +
     '</div>';
@@ -2079,25 +2114,30 @@ function stockViewHtml() {
 
   return '<div class="page-head">' +
     '<h1>재고<em>조사</em> 기록</h1>' +
-    '<p class="lead">마감 뒤 창고·냉장고를 보며 현재고를 적습니다. 적은 값은 그대로 기록되고, 시트(CSV)로 내보낼 수 있습니다.</p>' +
+    '<p class="lead">마감 뒤 창고·냉장고를 보며 현재고를 적고, 엑셀 파일(CSV)로 내보냅니다.</p>' +
     '</div>' +
     '<div class="card">' +
       '<div class="toolbar">' +
         '<div class="chips" style="margin:0">' +
-          '<span class="chip">기록 날짜 <b>' + esc(stockDateKey()) + '</b></span>' +
+          '<span class="chip' + (stale ? ' warn' : '') + '">기록 날짜 <b>' + esc(dk) + '</b>' + (stale ? ' · 오늘 아님' : '') + '</span>' +
           '<span class="chip pos">입력 <b>' + k + '</b> / ' + S.items.length + ' 품목</span>' +
         '</div>' +
         '<div class="toolbar-actions">' +
           '<button type="button" class="btn primary" data-act="stock-export">' +
-            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M4 17v3h16v-3"/></svg> 시트(엑셀) 내보내기</button>' +
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/><path d="M4 17v3h16v-3"/></svg> 엑셀 파일로 내보내기</button>' +
           '<button type="button" class="btn" data-act="stock-clear">기록 비우기</button>' +
         '</div>' +
       '</div>' +
+      (stale
+        ? '<div class="stock-stale"><span>기록 날짜가 <b>' + esc(dk) + '</b>입니다. 오늘 기록으로 새로 시작할까요?</span>' +
+          '<button type="button" class="btn sm" data-act="stock-newday">오늘로 시작</button></div>'
+        : '') +
       findBarHtml('stock', f, '품목명 검색') +
       catPillsHtml('stock', f.cat) +
       '<div class="tbl t-stock" role="table" aria-label="재고조사 기록">' + head + rows + '</div>' +
       '<div class="fempty" data-out="stock-empty"' + (S.items.some(function (it) { return filterMatches('stock', it); }) ? ' hidden' : '') + '>조건에 맞는 품목이 없습니다. 검색어를 지우거나 카테고리를 ‘전체’로 바꾸세요.</div>' +
-      '<p class="note">현재고는 <b>단위(g·ml·개)</b>와 같은 단위로 적으세요. 입력한 값은 <b>이 기기에만 자동 저장</b>되고 다른 기기와 공유되지 않습니다. 내보낸 CSV는 엑셀·구글 시트에서 바로 열리고, 열은 <b>날짜, 품목명, 단위, 현재고, 메모</b> 순서입니다. <b>검색·카테고리를 걸어도 입력한 값은 그대로 남고, CSV에는 전체 품목이 빠짐없이 들어갑니다.</b></p>' +
+      '<p class="note">현재고는 품목의 사용단위(g·ml·개)로 적습니다. 입력값은 <b>이 기기에만 저장</b>되고, 내보낸 CSV에는 검색과 상관없이 모든 품목이 들어갑니다.</p>' +
+      '<p class="note">기록 날짜는 <b>[기록 비우기]</b>나 <b>[오늘로 시작]</b>을 누를 때까지 그대로입니다. 같은 날 다시 적으면 같은 날짜 장부에 쌓입니다. <b>0</b>도 ‘재고 없음’으로 기록되는 값이라 입력으로 셉니다.</p>' +
     '</div>';
 }
 
@@ -2133,7 +2173,7 @@ function exportStockCsv() {
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
   }, 1500);
-  toast('재고조사 시트(' + name + ')를 내보냈습니다');
+  toast('재고조사 파일(' + name + ')을 내보냈습니다');
 }
 
 /* ---------- 공용: 클립보드 ---------- */
@@ -2216,7 +2256,9 @@ function pinModal() {
   /* 기본 PIN 안내는 DEMO 체험 모드에서만 보여 준다(일반 매장 코드로 접속하면 숨김). */
   var hint = (CLOUD.mode === 'trial' && (meta.owner.def || meta.manager.def))
     ? '처음에는 <b>사장님 PIN 0000</b>, <b>매니저 PIN 1111</b>입니다. 매니저 PIN은 <b>매장 설정</b>만 열립니다. 연 뒤에 [PIN 변경]에서 각각 바꾸세요.'
-    : 'PIN은 사장님이 정합니다. 잊었다면 사장님께 확인하세요.';
+    : ((S.role === 'owner' || S.owner)
+      ? '사장님 PIN입니다. 바꾸려면 위의 [PIN 변경]을 누릅니다.'
+      : 'PIN은 사장님이 정합니다. 매니저·직원은 사장님께 PIN을 확인하세요.');
   openModal(
     '<div class="lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>' +
     '<h2 id="modalTitle">관리자 전용</h2>' +
@@ -2386,7 +2428,11 @@ function pinChangeModal() {
     '<p class="modal-hint">사장님 PIN을 바꾸면 관리자 데이터가 새 PIN으로 다시 잠깁니다. 사장님 PIN과 매니저 PIN은 서로 다른 번호여야 합니다. 잊으면 되돌릴 수 없으니 꼭 기억해 두세요.</p>'
   );
   $$('.pin-sm').forEach(function (el) {
-    el.addEventListener('input', function () { el.value = el.value.replace(/[^0-9]/g, '').slice(0, 4); });
+    el.addEventListener('input', function () {
+      el.value = el.value.replace(/[^0-9]/g, '').slice(0, 4);
+      var eb = $('[data-err]');
+      if (eb && eb.textContent) eb.textContent = '';   // 다시 입력하면 지난 오류 문구를 지운다
+    });
   });
   var targetEl = $('#pinTarget');
   function syncOldLabel() {
@@ -2395,7 +2441,11 @@ function pinChangeModal() {
     var t = targetEl.value;
     lab.textContent = t === 'owner' ? '현재 사장님 PIN' : '현재 사장님 PIN (확인용)';
   }
-  targetEl.addEventListener('change', syncOldLabel);
+  targetEl.addEventListener('change', function () {
+    syncOldLabel();
+    var eb0 = $('[data-err]');
+    if (eb0 && eb0.textContent) eb0.textContent = '';
+  });
   syncOldLabel();
   $('[data-pinchg-form]').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -2440,6 +2490,16 @@ function pinChangeModal() {
 function ownerInput(e) {
   var f = e.target.closest('[data-scope]');
   if (!f || !S.owner) return;
+  /* 구매처는 글자 값이라 숫자 변환 전에 따로 저장한다 */
+  if (f.getAttribute('data-scope') === 'item' && f.getAttribute('data-key') === 'vendor') {
+    var vc = f.getAttribute('data-code');
+    var vit = S.owner.items.filter(function (x) { return x.code === vc; })[0];
+    if (!vit) return;
+    vit.vendor = String(f.value == null ? '' : f.value).replace(/\s+/g, ' ').trim().slice(0, 20);
+    markSecretPath('items.' + vc + '.vendor');
+    saveOwner();
+    return;
+  }
   /* 입력 중에 도착해 미뤄 둔 다른 기기의 재무 변경: 손을 뗀 지금 원격 값을 먼저 열고,
      방금 고친 이 칸의 값만 그 위에 다시 얹는다(입력 중이던 글자를 지키고 둘 다 남긴다). */
   var mergedRemote = false;
@@ -2617,14 +2677,14 @@ function costViewHtml() {
       '<div class="field"><label for="s-target">목표 원가율</label><div class="input-wrap"><input id="s-target" type="number" min="0" max="100" step="1" data-scope="settings" data-key="targetCost" data-type="pct" value="' + pv(s.targetCost) + '"><span class="suf">%</span></div></div>' +
     '</div></div>';
 
-  var ingHead = ['품목', '구매처(가상)', '구매단위', '구매단가', '단위', '환산', '단위당'].map(function (t) {
+  var ingHead = ['품목', '구매처', '구매단위', '구매단가', '단위', '환산', '단위당'].map(function (t) {
     return '<div class="cell" role="columnheader">' + t + '</div>';
   }).join('');
   var ing = o.items.map(function (it) {
     return '<div class="trow" data-ing="' + it.code + '" role="row">' +
       '<div class="cell name" role="cell"><b>' + esc(it.name) + '</b><span class="unitline">' + esc(it.buyUnit) + ' → ' + esc(it.useUnit) + '</span>' +
         (unitWarn(it) ? '<span class="unit-warn">' + esc(unitWarn(it)) + '</span>' : '') + '</div>' +
-      '<div class="cell vendor" data-label="구매처" role="cell">' + esc(it.vendor || '-') + '</div>' +
+      '<div class="cell vendor" data-label="구매처" role="cell"><input type="text" maxlength="20" data-scope="item" data-code="' + it.code + '" data-key="vendor" value="' + esc(it.vendor || '') + '" placeholder="거래처" aria-label="' + esc(it.name) + ' 구매처"></div>' +
       '<div class="cell num ng-buy" data-label="구매단위" role="cell">' + esc(it.buyUnit) + '</div>' +
       '<div class="cell num" data-label="구매단가" role="cell"><input type="number" min="0" step="100" inputmode="numeric" data-scope="item" data-code="' + it.code + '" data-key="price" value="' + num(it.price) + '" aria-label="' + esc(it.name) + ' 구매단가"></div>' +
       '<div class="cell num ng-use" data-label="사용단위" role="cell">' + esc(it.useUnit) + '</div>' +
@@ -2657,7 +2717,7 @@ function costViewHtml() {
     var body = rec.rows.map(function (r, rj) {
       var it = itemByCode(r[0]);
       return '<div class="rec-row">' +
-        '<div class="nm">' + esc(it ? it.name : r[0]) + '<small>' + esc(it ? it.useUnit : '') + '</small></div>' +
+        '<div class="nm">' + esc(it ? it.name : r[0]) + (it && it.useUnit ? '<small>(' + esc(it.useUnit) + ')</small>' : '') + '</div>' +
         '<div><input type="number" min="0" step="any" inputmode="decimal" data-scope="recipe" data-idx="' + ri + '" data-row="' + rj + '" value="' + num(r[1]) + '" aria-label="' + esc(rec.menu) + ' ' + esc(it ? it.name : r[0]) + ' 사용량"></div>' +
         '<div class="rec-cost" data-out="r' + ri + '-' + rj + '">' + fmt(it ? unitPrice(it) * num(r[1]) : 0) + '원</div>' +
       '</div>';
@@ -2673,7 +2733,7 @@ function costViewHtml() {
       '<div class="card" style="margin-top:14px"><div class="card-h"><h2>식자재 단가표</h2><span class="spacer"></span><span class="sub">' + o.items.length + '품목</span></div>' +
         '<div class="tbl t-ing" role="table" aria-label="식자재 단가표">' +
         '<div class="trow thead" role="row">' + ingHead + '</div>' + ing + '</div>' +
-        '<p class="note">구매단가와 환산 수량(1kg = 1000g)만 바꾸면 됩니다. 단위당 단가는 자동입니다.</p></div>' +
+        '<p class="note">구매처와 구매단가·환산 수량(1kg = 1000g)만 넣으면 단위당 단가가 자동으로 계산됩니다.</p></div>' +
       '<div class="card"><div class="card-h"><h2>메뉴별 원가·마진</h2><span class="spacer"></span><span class="sub">판매가 기준</span></div>' +
         '<div class="tbl t-menu" role="table" aria-label="메뉴별 원가와 마진">' +
         '<div class="trow thead" role="row">' + menHead + '</div>' + men + '</div>' +
@@ -2736,7 +2796,7 @@ function bepViewHtml() {
       '<div class="cell num" data-label="일 판매">' + q + '건</div>' +
       '<div class="cell num" data-label="월 매출">' + dashOr(sales, fmt) + '</div>' +
       '<div class="cell num" data-label="월 순이익">' + (profit === null ? '—' : '<b class="strong" style="color:' + (profit > 0 ? 'var(--pos)' : 'var(--neg)') + '">' + fmt(profit) + '</b>') + '</div>' +
-      '<div class="cell num" data-label="BEP 대비">' + dashOr(vs, pct) + '</div>' +
+      '<div class="cell num" data-label="손익분기 대비">' + dashOr(vs, pctSigned) + '</div>' +
       '<div class="cell num" data-label="판정">' + (profit === null ? '<span class="badge neutral">—</span>' : '<span class="badge ' + (profit > 0 ? 'pos' : 'neg') + '">' + (profit > 0 ? '이익' : '손실') + '</span>') + '</div>' +
     '</div>';
   }).join('');
@@ -2744,12 +2804,12 @@ function bepViewHtml() {
   return ownerPageHead('손익분기점 <em>시뮬레이터</em>',
       '월 고정비와 객단가·판매량을 넣으면 손익분기 매출, 하루 몇 건을 팔아야 하는지, 목표 이익에 필요한 판매량까지 나옵니다.') +
     '<div class="grid2">' +
-      '<div class="card"><div class="card-h"><h2>① 월 고정비</h2><span class="spacer"></span><span class="sub">매출과 무관하게 나가는 돈</span></div>' +
+      '<div class="card"><div class="card-h"><h2>월 고정비</h2><span class="spacer"></span><span class="sub">매출과 무관하게 나가는 돈</span></div>' +
         '<div class="fields">' + fx + '</div>' +
         '<div class="kpis" style="margin-top:14px"><div class="kpi hero"><span>월 고정비 합계</span><b data-out="b-fixed">' + fmt(r.fixedTotal) + '<small>원</small></b></div></div>' +
         '<button type="button" class="btn sm" data-act="bep-link-labor" style="margin-top:10px">알바 급여 합계를 인건비에 반영</button>' +
       '</div>' +
-      '<div class="card"><div class="card-h"><h2>② 영업 가정</h2><span class="spacer"></span><span class="sub">내 매장 숫자로</span></div>' +
+      '<div class="card"><div class="card-h"><h2>영업 가정</h2><span class="spacer"></span><span class="sub">내 매장 숫자로</span></div>' +
         '<div class="fields">' +
           '<div class="field"><label for="b-avg">객단가 (부가세 포함)</label><div class="input-wrap"><input id="b-avg" type="number" min="0" step="100" data-scope="bep" data-key="avgPrice" value="' + num(b.avgPrice) + '"><span class="suf">원</span></div></div>' +
           '<div class="field"><label for="b-qty">일 평균 판매</label><div class="input-wrap"><input id="b-qty" type="number" min="0" step="1" data-scope="bep" data-key="dayQty" value="' + num(b.dayQty) + '"><span class="suf">건</span></div></div>' +
@@ -2761,33 +2821,38 @@ function bepViewHtml() {
         '<p class="note">변동비율 = 재료 원가율 + 카드·배달 수수료율(모두 <b>부가세 제외 공급가액</b> 기준). 버튼을 누르면 세 가지를 함께 넣습니다.</p>' +
       '</div>' +
     '</div>' +
-    '<div class="card"><div class="card-h"><h2>③ 계산 결과</h2><span class="spacer"></span><span class="sub">입력하면 즉시 반영</span></div>' +
+    '<div class="card"><div class="card-h"><h2>계산 결과</h2><span class="spacer"></span><span class="sub">입력하면 즉시 반영</span></div>' +
       '<div class="kpis">' +
-        '<div class="kpi hero"><span>BEP 월 매출 (공급가액)</span><b data-out="b-bepm">' + fmt(r.bepMonth) + '<small>원</small></b>' +
+        '<div class="kpi hero"><span>손익분기 월 매출 (공급가액)</span><b data-out="b-bepm">' + fmt(r.bepMonth) + '<small>원</small></b>' +
           '<i class="kpi-sub" data-out="b-bepm-g">부가세 포함 ' + fmt(r.bepMonthGross) + '원</i></div>' +
-        '<div class="kpi"><span>BEP 일 매출 (공급가액)</span><b data-out="b-bepd">' + dashOr(r.bepDay, fmt) + '<small>원</small></b>' +
+        '<div class="kpi"><span>손익분기 일 매출 (공급가액)</span><b data-out="b-bepd">' + dashOr(r.bepDay, fmt) + '<small>원</small></b>' +
           '<i class="kpi-sub" data-out="b-bepd-g">' + (r.daysOk ? '부가세 포함 ' + fmt(r.bepDayGross) + '원' : '영업일수 미입력') + '</i></div>' +
-        '<div class="kpi"><span>BEP 일 판매량</span><b data-out="b-bepc">' + cupsOrDash(r.bepCups) + '<small>건</small></b>' +
+        '<div class="kpi"><span>손익분기 일 판매량</span><b data-out="b-bepc">' + cupsOrDash(r.bepCups) + '<small>건</small></b>' +
           '<i class="kpi-sub" data-out="b-bepc-m">' + (r.needMonthCups === null ? '객단가를 넣으세요' : '월 ' + fmt(r.needMonthCups) + '건') + '</i></div>' +
         '<div class="kpi"><span>월 예상 매출 (공급가액)</span><b data-out="b-sales">' + dashOr(r.monthSales, fmt) + '<small>원</small></b>' +
           '<i class="kpi-sub" data-out="b-sales-g">' + bepSalesSub(r) + '</i></div>' +
         '<div class="kpi"><span>월 변동비</span><b data-out="b-var">' + dashOr(r.monthVar, fmt) + '<small>원</small></b></div>' +
         '<div class="kpi ' + (r.net === null ? '' : (r.net >= 0 ? 'pos' : 'neg')) + '"><span>월 예상 순이익</span><b data-out="b-net">' + dashOr(r.net, fmt) + '<small>원</small></b></div>' +
         '<div class="kpi"><span>순이익률</span><b data-out="b-netr">' + dashOr(r.netRate, pct) + '</b></div>' +
-        '<div class="kpi"><span>BEP 대비 여유</span><b data-out="b-gap">' + dashOr(r.gap, pct) + '</b></div>' +
+        '<div class="kpi"><span>손익분기보다 판매량</span><b data-out="b-gap">' + dashOr(r.gap, pctSigned) + '</b></div>' +
         '<div class="kpi"><span>목표 이익 필요 일 판매</span><b data-out="b-need">' + cupsOrDash(r.needCups) + '<small>건</small></b>' +
           '<i class="kpi-sub" data-out="b-need-m">' + (r.needMonthCupsTarget === null ? '객단가를 넣으세요' : '월 ' + fmt(r.needMonthCupsTarget) + '건') + '</i></div>' +
       '</div>' +
       '<p class="note" data-out="b-basis">' + bepBasisNote(r) + '</p></div>' +
-    '<div class="card"><div class="card-h"><h2>④ 판매량 시나리오</h2><span class="spacer"></span><span class="sub">하루 몇 건이면 얼마 남는가</span></div>' +
+    '<div class="card"><div class="card-h"><h2>판매량 시나리오</h2><span class="spacer"></span><span class="sub">하루 몇 건이면 얼마 남는가</span></div>' +
       '<div class="tbl t-scen">' +
-      '<div class="trow thead"><div class="cell">일 판매</div><div class="cell">월 매출(공급가액)</div><div class="cell">월 순이익</div><div class="cell">BEP 대비</div><div class="cell">판정</div></div>' +
+      '<div class="trow thead"><div class="cell">일 판매</div><div class="cell">월 매출(공급가액)</div><div class="cell">월 순이익</div><div class="cell">손익분기 대비</div><div class="cell">판정</div></div>' +
       scen + '</div>' +
-      '<p class="note">BEP는 ‘이 정도 팔면 손해는 면한다’는 최소선입니다. 실제로는 본인 급여·광고비를 넣으면 더 높아집니다.</p></div>' +
-      '<p class="note">표시 기준: 객단가·손님 결제액은 <b>부가세 포함</b>, 원가율·고정비·BEP 매출은 <b>부가세 제외(공급가액)</b>입니다. 하루 판매량은 월 필요량 ÷ 영업일수라 하루×영업일수가 월 값과 맞습니다.</p>' +
+      '<p class="note">손익분기점은 ‘이만큼 팔면 손해는 면한다’는 최소선입니다. 본인 급여·광고비를 넣으면 더 높아집니다.</p></div>' +
+      '<p class="note">객단가·손님 결제액은 <b>부가세 포함</b>, 원가율·고정비·손익분기 매출은 <b>부가세 제외(공급가액)</b>입니다.</p>' +
       '<p class="note">변동비율에 부가세를 넣지 않아도 됩니다. 매출을 공급가액으로 잡고 계산하기 때문입니다.</p>';
 }
 function cupsOrDash(v) { return v === null || v === undefined ? '—' : fmt1(v); }
+/* 손익분기 대비 여유는 방향이 보이게 부호를 붙인다(+107.7% / -20.0%) */
+function pctSigned(v) {
+  var s = pct(Math.abs(num(v))).replace('^', '');
+  return (num(v) < 0 ? '-' : '+') + s;
+}
 /* 월 예상 매출 아래 작은 글씨: 비어 있는 이유를 영업일수·객단가로 구분해 알려 준다 */
 function bepSalesSub(r) {
   if (r.monthSalesGross !== null) return '부가세 포함 ' + fmt(r.monthSalesGross) + '원';
@@ -2795,9 +2860,9 @@ function bepSalesSub(r) {
 }
 function bepBasisNote(r) {
   if (!r.daysOk) return '월 영업일수를 넣으면 하루 목표 매출과 판매량까지 계산합니다. 지금은 영업일수가 없어 월 값만 보여 줍니다.';
-  if (!(r.netPrice > 0)) return '객단가가 0원이라 판매량을 계산할 수 없습니다. 객단가를 넣으면 BEP 일 판매량·월 필요 판매량과 예상 매출까지 계산합니다.';
-  if (r.needMonthCups === null || r.bepCups === null) return 'BEP 매출과 객단가가 있어야 필요한 판매량을 계산합니다. 지금은 계산할 수 없는 칸을 ‘—’로 두었습니다.';
-  return 'BEP 일 판매량 ' + fmt1(r.bepCups) + '건 × ' + r.days + '일 = 월 ' + fmt(r.needMonthCups) + '건으로 월 값과 맞춰 두었습니다.';
+  if (!(r.netPrice > 0)) return '객단가가 0원이라 판매량을 계산할 수 없습니다. 객단가를 넣으면 손익분기 판매량까지 계산합니다.';
+  if (r.needMonthCups === null || r.bepCups === null) return '손익분기 매출과 객단가가 있어야 필요한 판매량을 계산합니다.';
+  return '손익분기 판매량 ' + fmt1(r.bepCups) + '건 × ' + r.days + '일 = 월 ' + fmt(r.needMonthCups) + '건입니다.';
 }
 function refreshBep() {
   var r = bepCalc();
@@ -2814,7 +2879,7 @@ function refreshBep() {
   set('b-var', dashOr(r.monthVar, fmt) + '<small>원</small>');
   set('b-net', dashOr(r.net, fmt) + '<small>원</small>');
   set('b-netr', dashOr(r.netRate, pct));
-  set('b-gap', dashOr(r.gap, pct));
+  set('b-gap', dashOr(r.gap, pctSigned));
   set('b-need', cupsOrDash(r.needCups) + '<small>건</small>');
   set('b-need-m', r.needMonthCupsTarget === null ? '객단가를 넣으세요' : '월 ' + fmt(r.needMonthCupsTarget) + '건');
   set('b-basis', bepBasisNote(r));
@@ -2832,7 +2897,7 @@ function refreshBep() {
     var cells = $$('.cell', row);
     cells[1].textContent = dashOr(sales, fmt);
     cells[2].innerHTML = profit === null ? '—' : '<b class="strong" style="color:' + (profit > 0 ? 'var(--pos)' : 'var(--neg)') + '">' + fmt(profit) + '</b>';
-    cells[3].textContent = dashOr(vs, pct);
+    cells[3].textContent = dashOr(vs, pctSigned);
     cells[4].innerHTML = profit === null ? '<span class="badge neutral">—</span>' : '<span class="badge ' + (profit > 0 ? 'pos' : 'neg') + '">' + (profit > 0 ? '이익' : '손실') + '</span>';
   });
 }
@@ -3008,6 +3073,7 @@ function wageNote(c) {
   if (!c.healthApplies) parts.push('건강보험·장기요양 제외(월 60시간 미만: ' + c.monthWorkHours + '시간)');
   if (!c.pensionApplies) parts.push('국민연금 제외(월 60시간 미만·월 220만원 미만)');
   else if (!c.healthApplies) parts.push('국민연금은 월 220만원 이상이라 가입');
+  if (c.eligible && c.absentWeeks > 0) parts.push('개근하지 않은 주는 주휴 제외(이번 달 주휴 ' + fmt1(c.monthHolidayHours) + 'h)');
   if (!c.empApplies) parts.push('고용보험 제외(주 15시간 미만)');
   else if (c.longTerm && c.weeklyHours < 15) parts.push('고용보험 가입(3개월 이상 계속근로)');
   if (c.weeklyHours < 15 && S.owner.rates.severance) parts.push('퇴직급여 적립 제외(주 15시간 미만)');
@@ -3023,17 +3089,21 @@ function wageTotal() {
   });
   return t;
 }
+function wageBadge(c, st) {
+  if (st.mode === 'freelance') return { cls: 'neutral', txt: '3.3% 사업소득 · 주휴 없음' };
+  if (c.weeklyHours < 15) return { cls: 'warn', txt: '주 15시간 미만 · 주휴 없음' };
+  /* 주 15시간을 넘어도 개근하지 않은 주가 있으면 그 주의 주휴는 빠진다 */
+  if (c.absentWeeks > 0) return { cls: 'warn', txt: '개근 아님 · 주휴 없음' };
+  return { cls: 'pos', txt: '주휴수당 대상' };
+}
 function staffCard(st, i) {
   var c = calcWage(st);
   var dayOpts = '';
   for (var d = 1; d <= 7; d++) dayOpts += '<option value="' + d + '"' + (num(st.days) === d ? ' selected' : '') + '>' + d + '일</option>';
   var famOpts = '';
   for (var f = 1; f <= 6; f++) famOpts += '<option value="' + f + '"' + (num(st.dependents) === f ? ' selected' : '') + '>' + f + '명</option>';
-  var badge = st.mode === 'freelance'
-    ? '<span class="badge neutral">3.3% 사업소득 · 주휴 없음</span>'
-    : (c.eligible ? '<span class="badge pos">주휴수당 대상</span>'
-      : (c.weeklyHours < 15 ? '<span class="badge warn">주 15시간 미만 · 주휴 없음</span>'
-        : '<span class="badge warn">개근 아님 · 주휴 없음</span>'));
+  var bg = wageBadge(c, st);
+  var badge = '<span class="badge ' + bg.cls + '" data-out="w' + i + '-badge">' + bg.txt + '</span>';
 
   return '<div class="staff" data-staff="' + i + '">' +
     '<div class="staff-top">' +
@@ -3086,7 +3156,7 @@ function wageViewHtml() {
     '<label class="check" style="margin-top:10px"><input type="checkbox" data-scope="rate" data-key="severance"' + (r.severance ? ' checked' : '') + '> 퇴직급여 충당(월 급여의 1/12)도 총지출에 포함</label>';
 
   return ownerPageHead('알바 <em>급여</em> 계산기',
-      '주휴수당 자동 판정(주 15시간·개근)과 4대보험/3.3% 공제 후 실수령액, 그리고 관리자가 실제로 내는 총 인건비까지 계산합니다.') +
+      '주휴수당(주 15시간·개근)과 4대보험·3.3% 공제를 반영해 실수령액과 사장님이 내는 총 인건비를 계산합니다.') +
     '<div class="card"><div class="card-h"><h2>직원 목록</h2><span class="spacer"></span>' +
       '<button type="button" class="btn sm primary" data-act="staff-add">직원 추가</button></div>' +
       cards +
@@ -3096,12 +3166,12 @@ function wageViewHtml() {
         '<div class="kpi"><span>사업주 부담 합계</span><b data-out="w-t-load">' + fmt(t.load) + '<small>원</small></b></div>' +
         '<div class="kpi hero"><span>사장님 총지출 인건비 (월)</span><b data-out="w-t-total">' + fmt(t.totalCost) + '<small>원</small></b></div>' +
       '</div>' +
-      '<button type="button" class="btn" data-act="wage-to-bep" style="margin-top:12px">이 금액을 BEP 인건비로 반영</button>' +
+      '<button type="button" class="btn" data-act="wage-to-bep" style="margin-top:12px">이 금액을 손익분기 인건비로 반영</button>' +
       '<p class="note">최저임금은 2026년 시급 <b>' + fmt(MIN_WAGE) + '원</b> 기준입니다. 그보다 낮게 넣으면 계산은 되지만 실제로는 법 위반입니다.</p>' +
     '</div>' +
     '<div class="card"><div class="card-h"><h2>요율 직접 바꾸기</h2><span class="spacer"></span><span class="sub">2026년 기준값</span></div>' +
       '<details class="box" style="margin-top:0"><summary>근로자·사업주 요율 펼치기</summary><div class="inner">' + rateFields + '</div></details>' +
-      '<p class="note">사업주 부담은 국민연금·건강보험·장기요양·고용보험·산재보험에 퇴직급여 충당을 더해 계산합니다. 주 15시간 미만 근로자는 국민연금·건강·고용보험 사업주 부담이 붙지 않는 경우가 많아 근로자 공제와 같은 기준으로 계산하며, 산재보험은 시간과 무관하게 적용합니다. 실제 금액은 4대보험 고지서와 급여명세서로 확인하세요.</p></div>';
+      '<p class="note">사업주 부담은 4대보험에 퇴직급여 충당을 더해 계산합니다. 실제 금액은 4대보험 고지서와 급여명세서로 확인하세요.</p></div>';
 }
 function refreshWage() {
   var o = S.owner;
@@ -3110,6 +3180,8 @@ function refreshWage() {
     var c = calcWage(st);
     var set = function (k, v) { var el = $('[data-out="w' + i + '-' + k + '"]'); if (el) el.textContent = v; };
     set('wh', fmt1(c.weeklyHours) + 'h / ' + fmt1(c.holidayHours) + 'h');
+    var bd = $('[data-out="w' + i + '-badge"]');
+    if (bd) { var bw = wageBadge(c, st); bd.className = 'badge ' + bw.cls; bd.textContent = bw.txt; }
     set('gross', fmt(c.gross));
     var ded = $('[data-out="w' + i + '-ded"]');
     if (ded) ded.textContent = dedText(c.deduction);
@@ -3134,15 +3206,21 @@ function healthStatus(expire) {
   if (d <= HEALTH_SOON_DAYS) return { k: 'soon', label: '갱신 임박 (D-' + d + ')', cls: 'warn', left: d };
   return { k: 'ok', label: '정상 · D-' + d, cls: 'pos', left: d };
 }
+/* 검사일이 오늘보다 뒤면(미래 날짜) '정상'이 아니라 '검사일 미도래'로 보여 준다. */
+function healthFuture(h) { return !!(h && h.exam && h.exam > todayKey()); }
+function healthRecStatus(h) {
+  if (healthFuture(h)) return { k: 'future', label: '검사일 미도래', cls: 'warn', left: null };
+  return healthStatus(h.expire);
+}
 function healthList() { return (S.owner && Array.isArray(S.owner.health)) ? S.owner.health : []; }
 function healthCounts() {
-  var c = { total: 0, soon: 0, expired: 0, ok: 0, none: 0, alert: 0 };
+  var c = { total: 0, soon: 0, expired: 0, ok: 0, none: 0, future: 0, alert: 0 };
   healthList().forEach(function (h) {
-    var s = healthStatus(h.expire);
+    var s = healthRecStatus(h);
     c.total++;
     c[s.k]++;
   });
-  c.alert = c.soon + c.expired;
+  c.alert = c.soon + c.expired + c.future;
   return c;
 }
 /* 잠금 상태에서 보여 줄 최소 신호(있음/없음)만 갱신한다.
@@ -3161,7 +3239,7 @@ function healthViewHtml() {
       return '<div class="cell" role="columnheader">' + t + '</div>';
     }).join('') + '</div>';
   var rows = healthList().map(function (h) {
-    var s = healthStatus(h.expire);
+    var s = healthRecStatus(h);
     return '<div class="trow" data-health="' + esc(h.id) + '" role="row">' +
       '<div class="cell name" role="cell"><input type="text" maxlength="12" data-hl="' + esc(h.id) + '" data-key="name" value="' + esc(h.name) + '" aria-label="직원 이름"></div>' +
       '<div class="cell date" data-label="검사일" role="cell"><input type="date" min="1900-01-01" max="2100-12-31" data-hl="' + esc(h.id) + '" data-key="exam" value="' + esc(h.exam) + '" aria-label="' + esc(h.name) + ' 검사일"></div>' +
@@ -3172,7 +3250,7 @@ function healthViewHtml() {
   }).join('');
 
   return ownerPageHead('보건증 <em>관리</em>',
-      '검사일을 넣으면 만료일이 1년 뒤로 자동으로 채워집니다. 만료 30일 전부터 갱신 알림이 뜨고, 이 화면의 이름·날짜는 PIN을 열어야만 보입니다.') +
+      '검사일을 넣으면 만료일이 1년 뒤로 채워지고, 만료 30일 전부터 갱신 알림이 뜹니다. 이름·날짜는 PIN을 열어야 보입니다.') +
     '<div class="card">' +
       '<div class="card-h"><h2>직원 보건증</h2><span class="spacer"></span>' +
         '<button type="button" class="btn sm primary" data-act="health-add">보건증 추가</button></div>' +
@@ -3180,11 +3258,12 @@ function healthViewHtml() {
         '<span class="chip">전체 <b data-out="hc-total">' + c.total + '</b></span>' +
         '<span class="chip warn">갱신 임박 <b data-out="hc-soon">' + c.soon + '</b></span>' +
         '<span class="chip neg">만료 <b data-out="hc-exp">' + c.expired + '</b></span>' +
+        '<span class="chip warn">검사일 미도래 <b data-out="hc-future">' + c.future + '</b></span>' +
         '<span class="chip pos">정상·미입력 <b data-out="hc-ok">' + (c.ok + c.none) + '</b></span>' +
       '</div>' +
       (rows ? '<div class="tbl t-health" role="table" aria-label="보건증 관리">' + head + rows + '</div>'
         : '<div class="empty">등록된 보건증이 없습니다. [보건증 추가]로 첫 항목을 넣으세요.</div>') +
-      '<p class="note"><b>검사일</b>을 고르면 <b>만료일</b>이 1년 뒤로 자동 계산됩니다(2월 29일은 다음 해 2월 28일). 만료일은 직접 고쳐도 됩니다. 만료 30일 이내는 <b>갱신 임박</b>, 지난 날짜는 <b>만료됨</b>으로 표시되고, 그런 항목이 하나라도 있으면 매장 업무 화면 오른쪽 위 <b>관리자 전용</b> 버튼에 빨간 점이 붙습니다.</p>' +
+      '<p class="note"><b>검사일</b>을 고르면 <b>만료일</b>이 1년 뒤로 채워집니다(2월 29일은 다음 해 2월 28일). 만료 30일 이내는 <b>갱신 임박</b>, 지난 날짜는 <b>만료됨</b>, 오늘보다 뒤인 검사일은 <b>검사일 미도래</b>로 표시됩니다.</p>' +
     '</div>';
 }
 function healthInput(e) {
@@ -3243,6 +3322,7 @@ function healthInput(e) {
       rec.expire = addOneYear(raw);
       var ex = $('[data-hl="' + id + '"][data-key="expire"]');
       if (ex) ex.value = rec.expire;
+      if (raw > todayKey()) toast('검사일이 오늘보다 뒤입니다 · 상태를 ‘검사일 미도래’로 표시합니다');
     } else {
       rec.expire = raw;
       markSecretPath('health.' + id + '.expire');
@@ -3255,13 +3335,13 @@ function refreshHealth() {
   healthList().forEach(function (h) {
     var el = $('[data-out="hs-' + h.id + '"]');
     if (!el) return;
-    var s = healthStatus(h.expire);
+    var s = healthRecStatus(h);
     el.className = 'badge ' + s.cls;
     el.textContent = s.label;
   });
   var c = healthCounts();
   var setb = function (k, v) { var el = $('[data-out="' + k + '"]'); if (el) el.textContent = v; };
-  setb('hc-total', c.total); setb('hc-soon', c.soon); setb('hc-exp', c.expired); setb('hc-ok', c.ok + c.none);
+  setb('hc-total', c.total); setb('hc-soon', c.soon); setb('hc-exp', c.expired); setb('hc-future', c.future); setb('hc-ok', c.ok + c.none);
 }
 
 /* ============================================================
@@ -3297,7 +3377,7 @@ function noticeSetHtml() {
       '<span class="sub"><b data-out="nset-n">' + S.notices.length + '</b>건</span>' +
       '<button type="button" class="btn sm primary" data-act="notice-add">공지 추가</button></div>' +
     (list || '<div class="empty">등록된 공지가 없습니다. [공지 추가]로 첫 공지를 넣으세요.</div>') +
-    '<p class="note">제목·본문·날짜(월-일)를 고치면 <b>공지·휴무</b> 탭에 바로 반영됩니다. <b>중요</b>를 켜면 공지 카드에 <b>중요</b> 표시가 붙습니다. 필요 없는 공지는 [삭제]로 지웁니다.</p></div>';
+    '<p class="note">제목·본문·날짜(월-일)를 고치면 <b>공지·휴무</b> 탭에 바로 반영됩니다. <b>중요</b>를 켜면 카드에 <b>중요</b> 표시가 붙습니다.</p></div>';
 }
 
 /* ---------- 휴무표 ---------- */
@@ -3334,7 +3414,7 @@ function holidaySetHtml() {
       '<span class="badge ' + (show ? 'pos' : 'neutral') + '" data-out="hshow">' + (show ? 'ON' : 'OFF') + '</span>' +
     '</div>' +
     (rows || '<div class="empty">등록된 직원이 없습니다. [직원 추가]로 첫 직원을 넣으세요.</div>') +
-    '<p class="note">요일(월~일)을 누를 때마다 <b>출 → 휴 → 반 → 출</b> 순서로 바뀝니다. <b>반</b>은 반차(오전·오후 중 절반 근무)입니다. 토글을 <b>OFF</b>로 두면 <b>공지·휴무</b> 탭에서 휴무표 영역이 사라지고 공지사항만 보입니다(기본 ON).</p></div>';
+    '<p class="note">요일(월~일)을 누를 때마다 <b>출 → 휴 → 반 → 출</b> 순서로 바뀝니다. <b>반</b>은 반차입니다. 위 표시를 끄면 <b>공지·휴무</b> 탭에서 휴무표가 빠지고 공지사항만 보입니다.</p></div>';
 }
 
 /* ---------- 작업 체크리스트 (말머리 관리) ---------- */
@@ -3383,7 +3463,7 @@ function taskSetHtml() {
       '<span class="sub"><b data-out="tset-n' + pi + '">' + items0.length + '</b>개</span>' +
       '<span class="spacer"></span>' +
       (S.confirmPart === pi
-        ? '<span class="del-confirm">말머리와 항목 ' + items0.length + '개 삭제</span>' +
+        ? '<span class="del-confirm">' + (items0.length ? '말머리와 항목 ' + items0.length + '개 삭제' : '말머리 삭제') + '</span>' +
           '<button type="button" class="btn sm ghost" data-act="taskpart-del-cancel">취소</button>' +
           '<button type="button" class="btn sm danger" data-act="taskpart-del-ok" data-pi="' + pi + '">삭제</button>'
         : '<button type="button" class="btn sm ghost" data-act="taskpart-del" data-pi="' + pi + '">말머리 삭제</button>') +
@@ -3401,7 +3481,10 @@ function taskSetHtml() {
       '<button type="button" class="btn sm primary" data-act="taskitem-new">항목 추가</button>' +
     '</div>' +
     parts +
-    '<p class="note">말머리 이름을 고치면 <b>그 안의 작업 항목이 함께</b> 따라갑니다. 말머리를 지우면 <b>소속 작업 항목도 함께 삭제</b>되고(최소 1개는 남겨야 합니다), 항목의 말머리 칸에서 다른 말머리로 옮길 수 있습니다. 옮겨도 체크 상태는 유지됩니다.</p></div>';
+    '<div class="toolbar-actions" style="margin-top:14px">' +
+      '<button type="button" class="btn" data-act="task-reset">오늘 체크 모두 풀기</button>' +
+      '<span class="sub">전 직원의 오늘 체크가 풀립니다. 확인 후 실행됩니다.</span></div>' +
+    '<p class="note">말머리 이름은 <b>손을 떼거나 Enter</b>를 누를 때 저장됩니다. 말머리를 지우면 소속 항목도 함께 지워지고(최소 1개는 남김), 항목의 말머리 칸에서 다른 말머리로 옮길 수 있습니다.</p></div>';
 }
 
 /* ---------- 발주·재고 품목 ---------- */
@@ -3453,8 +3536,8 @@ function itemSetHtml() {
       '<button type="button" class="btn sm primary" data-act="item-add">품목 추가</button></div>' +
     '<div class="tbl t-set-items" role="table" aria-label="발주·재고 품목 관리">' +
       '<div class="trow thead" role="row">' + head + '</div>' + rows + '</div>' +
-    '<p class="note">품목명·<b>카테고리</b>·<b>구매단위</b>(1kg·1000개)·<b>사용단위</b>(g·ml·개)를 고칩니다. 카테고리는 <b>발주</b>·<b>재고조사</b>의 필터 알약으로 그대로 나타나며, 목록에 없는 이름은 <b>＋ 새 카테고리</b>로 만들 수 있습니다.' +
-      (S.role === 'manager' ? ' 여기서 고친 품목은 매장 업무 화면에 바로 반영됩니다.' : ' 구매단가·원가는 <b>원가·마진</b> 탭에서만 다루며, 매장 업무 화면에는 표시되지 않습니다.') + '</p></div>';
+    '<p class="note">품목명, <b>카테고리</b>, <b>구매단위</b>(1kg), <b>사용단위</b>(g)를 고칩니다. 카테고리는 <b>발주·재고조사</b> 화면의 필터 버튼으로 나타나고, 없는 이름은 <b>＋ 새 카테고리</b>로 만듭니다.' +
+      (S.role === 'manager' ? ' 고친 내용은 매장 업무 화면에 바로 반영됩니다.' : ' 구매단가·원가는 <b>원가·마진</b> 탭에서만 다룹니다.') + '</p></div>';
 }
 
 /* ---------- 화면 (서브 탭) ---------- */
@@ -3484,7 +3567,7 @@ function autosizeNotices() {
 
 /* ---------- 매장 이름 (사장님 전용) ----------
    매니저 화면에는 카드 자체를 그리지 않는다(S.role === 'owner' 만).
-   비워 저장하면 서버에 등록된 기본 매장명으로 돌아간다. */
+   비워 저장하면 처음 등록한 기본 매장명으로 돌아간다. */
 function metaStoreName() { return normalizeStoreName(S.meta && S.meta.storeName); }
 function serverStoreName() { return normalizeStoreName(CLOUD && CLOUD.serverName); }
 function effectiveStoreName() { return metaStoreName() || serverStoreName() || '내 매장'; }
@@ -3493,7 +3576,7 @@ function syncBrandName() {
   var bn = $('#brandName');
   if (!bn) return;
   var sm = $('small', bn);
-  var smTxt = sm ? sm.textContent : '매장 통합 관리 시트';
+  var smTxt = sm ? sm.textContent : '매장 통합 관리';
   bn.innerHTML = esc(CLOUD.storeName) + '<small>' + esc(smTxt) + '</small>';
 }
 function storeNameCardHtml() {
@@ -3509,7 +3592,7 @@ function storeNameCardHtml() {
         '<button type="button" class="btn primary" data-act="store-name-save">저장</button>' +
       '</div>' +
     '</form>' +
-    '<p class="note" id="storeNameHint">저장하면 <b>왼쪽 위 매장 이름</b>과 <b>카톡 발주문</b> 머리말에 바로 붙고, 다른 기기에는 <b>4초 안에</b> 따라갑니다. 비워 두고 저장하면 서버에 등록된 기본 이름(<b>' + esc(base) + '</b>)으로 돌아갑니다. 매니저 화면에는 나오지 않습니다.</p></div>';
+    '<p class="note" id="storeNameHint">저장하면 <b>왼쪽 위 매장 이름</b>과 <b>카톡 발주문</b> 머리말에 바로 적용되고, 다른 기기에는 <b>4초 안에</b> 따라갑니다. 비워 두고 저장하면 처음 등록한 이름(<b>' + esc(base) + '</b>)으로 돌아갑니다.</p></div>';
 }
 function saveStoreName() {
   if (S.role !== 'owner') return;      // 사장님 전용 기능(매니저·직원 화면에서는 저장하지 않는다)
@@ -3549,7 +3632,7 @@ function buildBackup() {
     data.owner = owner;
   }
   return {
-    format: BACKUP_FORMAT, version: BACKUP_VERSION, app: '매장 통합 관리 시트',
+    format: BACKUP_FORMAT, version: BACKUP_VERSION, app: '매장 통합 관리',
     createdAt: new Date().toISOString(), data: data
   };
 }
@@ -3560,8 +3643,8 @@ function backupCardHtml() {
       '<label class="btn" for="backupFile">백업 파일로 복원</label>' +
       '<input id="backupFile" type="file" accept=".json,application/json" hidden>' +
     '</div>' +
-    '<p class="note">공지·휴무표·표시 여부·작업 말머리와 체크·발주·재고·원가·BEP·급여·보건증까지 <b>매장 전체 데이터</b>를 한 파일(JSON)로 내려받습니다. 매장 코드·PIN·접속 토큰은 파일에 들어가지 않습니다.</p>' +
-    '<p class="note">복원하면 지금 데이터를 그대로 덮어씁니다. 되돌릴 수 없으니 먼저 <b>전체 백업 저장</b>으로 지금 상태를 받아 두세요.</p></div>';
+    '<p class="note">매장 데이터 전체를 한 파일(JSON)로 내려받습니다. 매장 코드·PIN·접속 토큰은 파일에 들어가지 않습니다.</p>' +
+    '<p class="note">복원하면 지금 데이터를 그대로 덮어씁니다. 먼저 <b>전체 백업 저장</b>으로 지금 상태를 받아 두세요.</p></div>';
 }
 function downloadBackup() {
   if (!S.owner) return;
@@ -3616,10 +3699,10 @@ function restoreFromFile(input) {
       toast('복원하지 않았습니다 · ' + v.msg);
       return;
     }
-    var ask = window.confirm('백업 파일로 지금 매장 데이터를 모두 덮어씁니다.\n되돌릴 수 없습니다. 계속할까요?');
-    if (!ask) { input.value = ''; return; }
-    applyBackupData(v.data);
     input.value = '';
+    askConfirm('백업 파일로 복원',
+      '지금 매장 데이터를 백업 파일 내용으로 <b>모두 덮어씁니다</b>. 되돌릴 수 없습니다.',
+      '복원', function () { applyBackupData(v.data); });
   };
   reader.onerror = function () { input.value = ''; toast('파일을 읽지 못했습니다'); };
   reader.readAsText(f);
@@ -3655,9 +3738,9 @@ function settingViewHtml() {
   var manager = S.role === 'manager';
   return ownerPageHead('매장 <em>설정</em>',
       (manager
-        ? '매니저 권한으로 여는 화면입니다. 공지·휴무표·체크리스트·발주 품목만 고칠 수 있습니다. PIN 변경·매장 코드·백업은 사장님만 할 수 있습니다.'
-        : '매장 업무 화면에 보이는 공지·휴무표·체크리스트·발주 품목을 우리 매장에 맞게 고칩니다.') +
-      ' 위 서브 탭에서 항목을 고르고, 고치는 즉시 저장되어 매장 업무 화면에 그대로 반영됩니다.',
+        ? '매니저 권한 화면입니다. 공지·휴무표·체크리스트·발주 품목만 고칠 수 있습니다.'
+        : '공지·휴무표·체크리스트·발주 품목을 우리 매장에 맞게 고칩니다.') +
+      ' 고치는 즉시 저장되어 매장 업무 화면에 반영됩니다.',
       manager ? '매니저 전용' : '') +
     settingSubHtml() + body +
     (manager ? '' : storeNameCardHtml() + backupCardHtml());
@@ -3693,7 +3776,7 @@ function categoryModal(code, sel) {
     if (S.role === 'manager') saveItems();
     else { saveOwner(); syncItemsFromOwner(); }
     closeModal(); render();
-    toast('카테고리를 ‘' + nm + '’(으)로 바꿨습니다');
+    toast('‘' + nm + '’ 카테고리를 만들었습니다');
   });
 }
 
@@ -3740,7 +3823,7 @@ function settingInput(e) {
         else if (!noticeDateOk(nd)) {
           /* 잘못된 날짜(12-32 등)는 저장하지 않았으므로 n.date 가 곧 직전 유효값이다 */
           f.value = n.date || '';
-          toast('공지 날짜는 월-일(예: 12-10)로 넣어 주세요');
+          toast('공지 날짜는 월-일(예: 12-10)으로 넣어 주세요');
           return;
         } else { n.date = nd; f.value = nd; }
       } else if (noticeDateComplete(f.value) && noticeDateOk(nd)) {
@@ -3813,11 +3896,15 @@ function settingInput(e) {
   }
 
   if (scope === 'taskpart') {
+    /* 이름은 입력 중(input)에 저장하지 않고, 손을 뗀(change)·Enter 에서 한 번만 확정한다.
+       글자마다 저장하면 중간값이 이름이 되고 중복 검사에 걸려 엉뚱한 이름이 남는다. */
+    if (e.type !== 'change') return;
     var pidx = +f.getAttribute('data-pi');
     var tp = S.taskList[pidx];
     if (!tp) return;
-    var pnm = String(f.value).slice(0, 12);
-    if (!pnm.trim()) return;
+    var pnm = String(f.value == null ? '' : f.value).trim().slice(0, 12);
+    if (!pnm) { f.value = tp.part; toast('말머리 이름을 비울 수 없습니다'); return; }
+    if (pnm === tp.part) { f.value = pnm; return; }
     var dup = S.taskList.some(function (x, i) { return i !== pidx && x.part === pnm; });
     if (dup) {
       f.value = tp.part;
@@ -3825,6 +3912,7 @@ function settingInput(e) {
       return;
     }
     tp.part = pnm;
+    f.value = pnm;
     saveTaskList();
     syncTaskPartLabels();     // ‘새 작업 항목’ 드롭다운·항목 이동 칸의 이름도 바로 바뀐다
     return;
@@ -4033,7 +4121,7 @@ function supabaseRpc(fn, args) {
 
 /* ---------- 로컬 데모 저장소 ----------
    모양은 Supabase 테이블과 같게 맞춘다: stores[코드] = 매장 + data + sessions + version.
-   총괄 관리자 페이지(master-admin.html)도 같은 키를 읽고 써서 서로 이어진다. */
+   판매자용 코드 발급 페이지(master-admin.html)도 같은 키를 읽고 써서 서로 이어진다. */
 function demoDefault() {
   var st = {
     id: 'demo-sample-01', code: 'SAMPLE-01', name: '샘플 카페 (데모)',
@@ -4698,7 +4786,7 @@ function updateSyncUi() {
       bar.hidden = false;
       bar.innerHTML = '<span class="subbar-in">' +
         (dl < 0 ? '구독이 <b>만료되었습니다</b>' : (dl === 0 ? '구독이 <b>오늘 만료</b>됩니다' : '구독이 <b>' + dl + '일</b> 남았습니다')) +
-        ' · 총괄 관리자에게 연장을 요청하세요.</span>';
+        ' · 판매처에 연장을 요청하세요.</span>';
     } else {
       bar.hidden = true;
       bar.innerHTML = '';
@@ -4728,14 +4816,14 @@ function showGate(msg, kind) {
   if (demo) demo.hidden = (CLOUD.mode !== 'demo');
   var mode = $('#gateMode');
   if (mode) mode.textContent = CLOUD.mode === 'demo' ? '로컬 데모 모드 · 샘플 코드 SAMPLE-01'
-    : (CLOUD.mode === 'trial' ? '체험 모드 · 저장 안 됨' : 'Supabase 연결 모드 · 체험 코드 DEMO');
+    : (CLOUD.mode === 'trial' ? '체험 모드 · 저장 안 됨' : '클라우드 동기화 · 체험 코드 DEMO');
   var trialBox = $('#gateTrial');
   if (trialBox) trialBox.hidden = (CLOUD.mode === 'trial');
   var foot = $('#gateFoot');
   if (foot) {
     foot.innerHTML = CLOUD.mode === 'demo'
-      ? '데모 모드에서는 <b>같은 브라우저·같은 주소</b>에서만 데이터가 공유됩니다. <b>Supabase 두 줄</b>을 채우면 직원·매니저·사장님 폰끼리 공유가 켜집니다. <span class="ver">v1.5.0</span>'
-      : '코드를 잊었다면 <b>총괄 관리자</b>에게 다시 받으세요. 둘러보기만 하려면 <b>[샘플 매장 둘러보기]</b>를 누르세요(코드 칸에 <b>DEMO</b>를 넣어도 됩니다). <span class="ver">v1.5.0</span>';
+      ? '데모 모드에서는 <b>같은 브라우저·같은 주소</b>에서만 데이터가 공유됩니다. <b>클라우드 연결</b>을 켜면 직원·매니저·사장님 폰끼리 공유됩니다. <span class="ver">v1.5.2</span>'
+      : '코드를 잊었다면 <b>판매처</b>에 다시 요청하세요. 둘러보기만 하려면 <b>[샘플 매장 둘러보기]</b>를 누르세요(코드 칸에 <b>DEMO</b>를 넣어도 됩니다). <span class="ver">v1.5.2</span>';
   }
   gateMsg(msg || '', kind);
   gateBusy(false);
@@ -4750,16 +4838,16 @@ function hideGate() {
 
 function reasonMessage(res) {
   var r = (res && res.reason) || '';
-  if (r === 'invalid') return '등록되지 않은 매장 코드입니다. 총괄 관리자에게 받은 코드를 다시 확인하세요.';
+  if (r === 'invalid') return '등록되지 않은 매장 코드입니다. 코드를 다시 확인하세요.';
   if (r === 'expired') {
     var d = res.expires_at ? fmtDay(res.expires_at) : '';
-    return '구독이 <b>만료</b>되었습니다' + (d ? ' (만료일 ' + d + ')' : '') + '. 총괄 관리자에게 연장을 요청하면 바로 다시 열립니다.';
+    return '구독이 <b>만료</b>되었습니다' + (d ? ' (만료일 ' + d + ')' : '') + '. 판매처에 연장을 요청하면 바로 다시 열립니다.';
   }
-  if (r === 'suspended') return '이 매장은 <b>사용이 정지</b>되었습니다. 총괄 관리자에게 문의하세요.';
+  if (r === 'suspended') return '이 매장은 <b>사용이 정지</b>되었습니다. 판매처에 문의하세요.';
   if (r === 'device_limit') {
     return '동시 접속 기기 수(<b>' + (res.max_devices || '?') + '대</b>)를 넘었습니다.' +
       (res.active ? ' 지금 ' + res.active + '대가 접속 중입니다.' : '') +
-      ' 쓰지 않는 기기에서 연결을 해제하거나 총괄 관리자에게 기기 수를 늘려 달라고 하세요.';
+      ' 쓰지 않는 기기에서 연결을 해제하거나 판매처에 기기 수를 늘려 달라고 하세요.';
   }
   if (r === 'session') return '이 기기의 접속이 <b>종료</b>되었습니다(매장 코드가 바뀌었거나 연결이 해제됨). 새 매장 코드를 입력하세요.';
   return '매장을 열지 못했습니다. 잠시 뒤 다시 시도하세요.';
@@ -5000,7 +5088,7 @@ function storeCodeModal() {
       '<button type="button" class="btn sm ghost" data-act="code-copy">복사</button></div>' +
     '<div class="code-meta">' + subTxt +
       (CLOUD.mode === 'trial' ? '체험 모드 · 저장 안 됨'
-        : '동시 접속 ' + (CLOUD.maxDevices || '—') + '대 · ' + (CLOUD.mode === 'demo' ? '로컬 데모' : '서버 공유')) + '</div>' +
+        : '동시 접속 ' + (CLOUD.maxDevices || '—') + '대 · ' + (CLOUD.mode === 'demo' ? '로컬 데모' : '기기 간 공유')) + '</div>' +
     '<form data-code-form novalidate>' +
       '<div class="field"><label for="codeNew">새 코드로 바꾸기 (퇴사 직원 차단)</label>' +
         '<div class="input-row"><input id="codeNew" class="txt-in" type="text" maxlength="24" placeholder="예: CAFE-2027" autocomplete="off" aria-label="새 매장 코드">' +
@@ -5060,7 +5148,7 @@ function applyCodeChange() {
       '<p>직원에게 새 코드를 알려 주세요. 다른 기기는 로그아웃된 상태입니다.</p>' +
       '<div class="code-box"><b>' + esc(CLOUD.code) + '</b>' +
         '<button type="button" class="btn sm ghost" data-act="code-copy">복사</button></div>' +
-      '<p class="modal-hint">이 기기는 그대로 이어집니다. 코드를 잊으면 총괄 관리자에게 확인할 수 있습니다.</p>' +
+      '<p class="modal-hint">이 기기는 그대로 이어집니다. 코드를 잊으면 판매처에 확인할 수 있습니다.</p>' +
       '<div class="modal-actions"><button type="button" class="btn primary" data-act="modal-close">확인</button></div>'
     );
     toast('매장 코드를 바꿨습니다');
@@ -5143,14 +5231,14 @@ function exitTrial() {
   CLOUD.pending = {}; CLOUD.pushing = {};
   resetToSample();
   var bn = $('#brandName');
-  if (bn) bn.innerHTML = '샘플 카페<small>매장 통합 관리 시트</small>';
+  if (bn) bn.innerHTML = '샘플 카페<small>매장 통합 관리</small>';
   updateSyncUi();
 }
 
 function syncInfoModal() {
   var desc = CLOUD.mode === 'trial'
     ? '체험 모드 — 샘플 매장을 이 화면 안에서만 돌려 봅니다. 서버와 주고받지 않고 저장되지 않으므로 새로고침하면 처음 상태로 돌아갑니다.'
-    : (CLOUD.mode === 'demo' ? '로컬 데모 모드 — 같은 브라우저(같은 주소) 안에서만 공유됩니다.' : 'Supabase 연결 모드 — 다른 기기와 실시간으로 공유됩니다.');
+    : (CLOUD.mode === 'demo' ? '로컬 데모 모드 — 같은 브라우저(같은 주소) 안에서만 공유됩니다.' : '클라우드 동기화 — 다른 기기와 실시간으로 공유됩니다.');
   /* 직원·체험 모드에서도 사장님 PIN 없이 매장 코드 입력 화면으로 돌아갈 수 있게 한다 */
   var leaveLabel = CLOUD.mode === 'trial' ? '체험 종료' : '다른 코드로 나가기';
   var leaveTitle = CLOUD.mode === 'trial'
@@ -5362,11 +5450,20 @@ function onClick(e) {
       break;
     }
     case 'retry': render(); break;
-    case 'task-reset':
-      S.tasks = { date: todayKey(), done: {} };
-      saveTasks(); render();
-      toast('체크리스트를 오늘 날짜로 초기화했습니다');
+    case 'task-reset': {
+      var doneN = 0;
+      var tdone = taskDone();
+      Object.keys(tdone).forEach(function (k) { if (tdone[k]) doneN++; });
+      if (!doneN) { toast('오늘 체크된 작업이 없습니다'); break; }
+      askConfirm('오늘 체크 모두 풀기',
+        '전 직원의 오늘 체크 <b>' + doneN + '개</b>를 모두 풉니다. 되돌릴 수 없습니다.',
+        '모두 풀기', function () {
+          S.tasks = { date: todayKey(), done: {} };
+          saveTasks(); render();
+          toast('오늘 체크를 모두 풀었습니다');
+        });
       break;
+    }
     case 'oq-inc': stepQty(el.getAttribute('data-code'), 1); break;
     case 'oq-dec': stepQty(el.getAttribute('data-code'), -1); break;
     case 'order-clear': {
@@ -5383,6 +5480,16 @@ function onClick(e) {
       if (!orderCount().items) { toast('담은 품목이 없습니다 · 수량을 먼저 적어 주세요'); break; }
       showOrderModal(); break;
     case 'stock-export': exportStockCsv(); break;
+    case 'stock-newday': {
+      askConfirm('오늘 기록으로 시작',
+        '기록 날짜를 <b>' + todayKey() + '</b>(으)로 바꾸고, 이전에 적은 <b>현재고·메모를 비웁니다</b>. 되돌릴 수 없습니다.',
+        '오늘로 시작', function () {
+          S.stock = { date: todayKey(), rows: {} };
+          saveStock(); render();
+          toast('오늘 기록으로 새로 시작했습니다');
+        });
+      break;
+    }
     case 'stock-clear': {
       var strows = S.stock.rows || {};
       var anyv = Object.keys(strows).some(function (c) { return strows[c] && (strows[c].qty !== '' && strows[c].qty != null || String(strows[c].memo || '').trim()); });
@@ -5399,6 +5506,7 @@ function onClick(e) {
       markSecretSection('staff');
       saveOwner(); render();
       toast('직원을 추가했습니다');
+      focusNewRow('.staff');
       break;
     case 'staff-del':
       S.owner.staff.splice(+el.getAttribute('data-idx'), 1);
@@ -5411,6 +5519,7 @@ function onClick(e) {
       markSecretSection('health');
       saveOwner(); render();
       toast('보건증 항목을 추가했습니다');
+      focusNewRow('[data-health]');
       break;
     case 'health-del': {
       var hid = el.getAttribute('data-id');
@@ -5425,6 +5534,7 @@ function onClick(e) {
       S.notices.push({ id: 'n' + Date.now().toString(36), title: '새 공지', body: '', date: mmdd() });
       saveNotices(); render();
       toast('공지를 추가했습니다. 제목·본문을 고쳐 주세요');
+      focusNewRow('.nset');
       break;
     case 'notice-del': {
       var nid = el.getAttribute('data-id');
@@ -5447,6 +5557,7 @@ function onClick(e) {
       S.holiday.half[nm] = [];
       saveHoliday(); render();
       toast('직원을 추가했습니다. 이름을 고쳐 주세요');
+      focusNewRow('.hset');
       break;
     }
     case 'holiday-del': {
@@ -5485,6 +5596,7 @@ function onClick(e) {
       S.taskList.push({ part: pnm, time: '', items: [] });
       saveTaskList(); render();
       toast('말머리를 추가했습니다. 이름을 고쳐 주세요');
+      focusNewRow('.tset-part');
       break;
     }
     case 'taskpart-del': {
@@ -5530,6 +5642,7 @@ function onClick(e) {
       S.taskList[tpi].items.push({ id: 'x' + Date.now().toString(36), text: '새 작업 항목' });
       saveTaskList(); render();
       toast('작업 항목을 추가했습니다');
+      focusNewRow('.tset-part');
       break;
     }
     case 'taskitem-del': {
@@ -5549,6 +5662,7 @@ function onClick(e) {
         S.items.push({ code: nextItemCode(), name: '새 품목', buyUnit: '1개', useUnit: '개', category: CAT_NONE });
         saveItems(); render();
         toast('품목을 추가했습니다. 이름·카테고리·단위를 고쳐 주세요');
+      focusNewRow('[data-set-item]');
         break;
       }
       if (!S.owner) break;
@@ -5559,6 +5673,7 @@ function onClick(e) {
       markSecretSection('items');
       saveOwner(); syncItemsFromOwner(); render();
       toast('품목을 추가했습니다. 구매단가는 [원가·마진] 탭에서 넣으세요');
+      focusNewRow('[data-set-item]');
       break;
     }
     case 'item-del': {
@@ -5590,7 +5705,7 @@ function onClick(e) {
       S.owner.fixed[1].amount = Math.round(wageTotal().totalCost);
       markSecretPath('fixed.1.amount');
       saveOwner();
-      toast('총 인건비 ' + fmt(wageTotal().totalCost) + '원을 BEP 인건비에 반영했습니다');
+      toast('총 인건비 ' + fmt(wageTotal().totalCost) + '원을 손익분기 인건비에 반영했습니다');
       break;
     case 'bep-link-labor':
       S.owner.fixed[1].amount = Math.round(wageTotal().totalCost);
@@ -5632,6 +5747,11 @@ function boot() {
   /* 메모 textarea: Enter 는 줄바꿈 대신 입력 마감(포커스 해제) */
   document.addEventListener('keydown', function (e) {
     var t = e.target;
+    if (t && t.classList && t.classList.contains('partname') && e.key === 'Enter') {
+      e.preventDefault();
+      t.blur();          // Enter 로도 이름을 확정한다(change → 저장·중복 검사)
+      return;
+    }
     if (t && t.classList && t.classList.contains('memo-in') && e.key === 'Enter') {
       e.preventDefault();
       autoSizeMemo(t);
@@ -5653,7 +5773,7 @@ function boot() {
 
 /* ---------- 검수용 훅 (관리자 데이터는 잠금 상태에서 꺼낼 수 없음) ---------- */
 window.__APP = {
-  version: '1.5.1',
+  version: '1.5.2',
   state: function () { return { mode: S.mode, tab: S.tab, ownerUnlocked: !!S.owner }; },
   role: function () { return S.role; },
   pinMeta: function () { var m = pinState(); return { ownerDef: !!m.owner.def, managerDef: !!m.manager.def }; },
